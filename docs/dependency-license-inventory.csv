@@ -9,7 +9,7 @@ click,8.5.1,,True,BSD-3-Clause,Installed exact lock version 8.5.1; distribution 
 colorama,0.4.6,,False,BSD-3-Clause,Exact lock-version wheel inspected; hash retained in the maintainer review archive,colorama-0.4.6.dist-info/licenses/LICENSE.txt,COMPONENT_LICENSES_IDENTIFIED_REVIEW_REQUIRED
 cryptography,51.0.1,,True,Apache-2.0 OR BSD-3-Clause,Installed exact lock version 51.0.1; distribution metadata and files,cryptography-51.0.1.dist-info/licenses/LICENSE;cryptography-51.0.1.dist-info/licenses/LICENSE.APACHE;cryptography-51.0.1.dist-info/licenses/LICENSE.BSD,METADATA_DECLARED_NOT_LEGALLY_REVIEWED
 distro,1.9.0,,True,"Apache License, Version 2.0",Installed exact lock version 1.9.0; distribution metadata and files,distro-1.9.0.dist-info/LICENSE,METADATA_DECLARED_NOT_LEGALLY_REVIEWED
-grantfence,0.0.1a0,,True,Apache-2.0 (proposed; pending review),Current installed distribution METADATA; project license is not approved.,,REVIEW_REQUIRED
+grantfence,0.0.1a0,,True,MIT,Owner-selected project license; root LICENSE file and pyproject.toml metadata.,LICENSE,OWNER_SELECTED_PROJECT_LICENSE
 griffelib,2.4.1,,True,ISC,Installed exact lock version 2.4.1; distribution metadata and files,griffelib-2.4.1.dist-info/licenses/LICENSE,METADATA_DECLARED_NOT_LEGALLY_REVIEWED
 h11,0.16.0,,True,MIT,Installed exact lock version 0.16.0; distribution metadata and files,h11-0.16.0.dist-info/licenses/LICENSE.txt,METADATA_DECLARED_NOT_LEGALLY_REVIEWED
 httpcore,1.0.9,,True,BSD-3-Clause,Installed exact lock version 1.0.9; distribution metadata and files,httpcore-1.0.9.dist-info/licenses/LICENSE.md,METADATA_DECLARED_NOT_LEGALLY_REVIEWED

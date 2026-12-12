@@ -28,7 +28,8 @@ Exact wheel hashes and extracted license-file observations are retained in the m
 archive. Preserve applicable upstream notices when redistributing the corresponding platform
 environment.
 
-Apache-2.0 remains a proposal only. There is no canonical project `LICENSE` file because the owner
-has not approved the project license. Source provenance and rights also require owner attestation;
-see the owner review packet. The local scan did not find
-external source snippets but cannot establish authorship or rights.
+The project owner selected the MIT License; the canonical project license text is in the root
+[`LICENSE`](../LICENSE). Dependency licenses and notices remain separate from the project's
+license and must be preserved as applicable when redistributing those dependencies. Source
+provenance and rights still require owner attestation; the local scan did not find external source
+snippets but cannot establish authorship or rights.

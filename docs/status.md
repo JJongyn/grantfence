@@ -25,8 +25,8 @@ review archive and are excluded from the source-only repository snapshot.
   passed. Actual Agent client launches are NOT_TESTED. A concurrent non-cooperating config writer
   race remains a limitation. Fixture configuration is not proof of Codex/Claude/Cursor compatibility.
 - **M6 local readiness: PARTIAL; `ALPHA_CANDIDATE_READY = NO`.** The renamed wheel installs and runs
-  in eight isolated profiles. Project license decision, owner provenance attestation, hosted CI,
-  independent security review and publication review remain open.
+  in eight isolated profiles. The owner selected MIT and a project license file is included. Owner
+  provenance attestation, hosted CI, independent security review and publication review remain open.
 
 ## Reproduced results
 

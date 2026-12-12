@@ -191,6 +191,6 @@ minimal reference implementations, not competitor products. Read [ControlBench s
 - [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 - [Third-party dependency and license notices](docs/third-party-notices.md)
 
-The Apache-2.0 license remains proposed pending owner/legal review. The package is not published,
-and GrantFence has not received an independent security audit. No public deployment or release is
+GrantFence is licensed under MIT; see [`LICENSE`](LICENSE). The package is not published, and
+GrantFence has not received an independent security audit. No public deployment or release is
 implied by this README.

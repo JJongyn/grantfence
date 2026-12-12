@@ -129,13 +129,15 @@
       "version": "1.9.0"
     },
     {
-      "evidence": "Current installed distribution METADATA; project license is not approved.",
+      "evidence": "Owner-selected project license; root LICENSE file and pyproject.toml metadata.",
       "groups": [],
       "installed_here": true,
-      "license_expression_or_raw": "Apache-2.0 (proposed; pending review)",
-      "license_notice_files": [],
+      "license_expression_or_raw": "MIT",
+      "license_notice_files": [
+        "LICENSE"
+      ],
       "name": "grantfence",
-      "obligation_status": "REVIEW_REQUIRED",
+      "obligation_status": "OWNER_SELECTED_PROJECT_LICENSE",
       "version": "0.0.1a0"
     },
     {

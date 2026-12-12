@@ -10,6 +10,7 @@
   ControlBench scope, and third-party notice index.
 - Migrated the approved project identity to GrantFence across distribution, import namespace, CLI,
   adapters, docs and examples; ControlBench remains unchanged.
+- Applied the owner-selected MIT License to the source distribution and package metadata.
 - Updated the pinned development pytest from 8.3.5 to 9.0.3 after the dependency audit identified
   CVE-2025-71176 in the previous version; the renamed full suite passes on 9.0.3.
 
