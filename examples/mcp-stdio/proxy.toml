@@ -1,0 +1,26 @@
+# Copy to a private, operator-owned file and fill in absolute local paths.
+schema_version = 1
+
+[broker]
+endpoint = "http://127.0.0.1:8765"
+
+[upstream]
+id = "trusted-filesystem"
+transport = "stdio"
+command = "/absolute/path/to/python-or-server"
+args = ["-m", "your_mcp_server"]
+cwd = "/absolute/path/to/server-working-directory"
+timeout_seconds = 10.0
+env = { PATH = "/usr/bin:/bin" }
+
+[[tools]]
+id = "local.files.read"
+name = "read_file"
+effect = "read"
+coverage = "dispatch_only"
+
+[[tools]]
+id = "local.files.write"
+name = "write_file"
+effect = "write"
+coverage = "dispatch_only"

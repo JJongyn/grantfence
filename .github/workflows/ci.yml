@@ -1,0 +1,35 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, ubuntu-24.04]
+        python: ['3.12']
+        profile: [core, all]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+      - name: Install and verify
+        run: |
+          if [ "${{ matrix.profile }}" = "all" ]; then
+            uv sync --locked --extra dev --extra mcp --extra langchain --extra langgraph --extra agents --extra connect
+          else
+            uv sync --locked --extra dev
+          fi
+      - name: Lint
+        run: uv run --locked ruff check .
+      - name: Test
+        run: uv run --locked pytest -q
+      - name: Build
+        run: uv build
