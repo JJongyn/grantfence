@@ -187,7 +187,8 @@ async def run_proxy(config_path: Path, token_path: Path) -> None:
                 if fingerprint != record["descriptor_hash"]:
                     continue
                 names.append(tool)
-                active[route.name] = {"tool_id": route.route_id, "descriptor_hash": fingerprint}
+                active[route.name] = {"tool_id": route.route_id, "descriptor_hash": fingerprint,
+                                      "cooperative_sink_id": record.get("cooperative_sink_id")}
             record_elapsed("route_fingerprint_check", fingerprint_started)
             return names, active
 
@@ -243,6 +244,13 @@ async def run_proxy(config_path: Path, token_path: Path) -> None:
                               "arguments": request.arguments, "idempotency_key": idempotency_key},
                         method="POST")
                     job_id = queued["job_id"]
+                    if "cooperative_terminal" in queued:
+                        state = queued["cooperative_terminal"]
+                        return CallToolResult(isError=state != "COMMITTED", content=[TextContent(
+                            type="text", text=json.dumps({"state": state,
+                                "effect_id": queued.get("effect_id"),
+                                "operation_id": job_id,
+                                "sink_id": route.get("cooperative_sink_id")}, sort_keys=True))])
                     reserved = await asyncio.to_thread(
                         _profiled_broker_request, config.endpoint,
                         f"/v1/agent/remote-dispatches/jobs/{queued['job_id']}/reserve",
@@ -252,6 +260,19 @@ async def run_proxy(config_path: Path, token_path: Path) -> None:
                         _profiled_broker_request, config.endpoint,
                         f"/v1/agent/remote-dispatches/jobs/{queued['job_id']}/inflight",
                         token=token, body={"dispatch_id": reserved["dispatch_id"]}, method="POST")
+                    if route.get("cooperative_sink_id"):
+                        upstream_started = start_timer()
+                        terminal = await asyncio.to_thread(
+                            _profiled_broker_request, config.endpoint,
+                            f"/v1/agent/remote-dispatches/jobs/{queued['job_id']}/cooperative-commit",
+                            token=token, body={"dispatch_id": reserved["dispatch_id"]}, method="POST")
+                        record_elapsed("cooperative_sink_execution", upstream_started)
+                        state = terminal.get("state")
+                        return CallToolResult(isError=state != "COMMITTED", content=[TextContent(
+                            type="text", text=json.dumps({"state": state,
+                                "effect_id": terminal.get("effect_id"),
+                                "operation_id": queued["job_id"],
+                                "sink_id": route["cooperative_sink_id"]}, sort_keys=True))])
                     upstream_started = start_timer()
                     try:
                         return await upstream.call_tool(request.name, request.arguments)

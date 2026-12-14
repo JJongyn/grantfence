@@ -169,11 +169,20 @@ class BrokerRequestHandler(BaseHTTPRequestHandler):
             if self.path == "/v1/operator/status":
                 self._write(200, self.server.store.status(self._bearer()))
                 return
+            if self.path == "/v1/operator/console-snapshot":
+                self._write(200, self.server.store.console_snapshot(self._bearer()))
+                return
             if self.path == "/v1/operator/mcp-tools":
                 self._write(200, {"tools": self.server.store.mcp_tool_registry(self._bearer())})
                 return
+            if self.path == "/v1/operator/cooperative-sinks":
+                self._write(200, {"sinks": self.server.store.trusted_sink_registry(self._bearer())})
+                return
             if self.path == "/v1/agent/mcp-tools":
                 self._write(200, {"tools": self.server.store.agent_mcp_tools(self._bearer())})
+                return
+            if self.path == "/v1/agent/identity":
+                self._write(200, self.server.store.agent_identity(self._bearer()))
                 return
             prefix = "/v1/operator/revocations/"
             if self.path.startswith(prefix) and len(self.path) > len(prefix):
@@ -189,8 +198,13 @@ class BrokerRequestHandler(BaseHTTPRequestHandler):
             return
         try:
             if self.path == "/v1/operator/agents":
-                body = self._body({"label"})
-                principal_id = self.server.store.enroll_agent(self._bearer(), body.get("label", ""))
+                body = self._body({"label", "display_name", "description"})
+                if "label" in body and "display_name" in body:
+                    raise InvalidRequest("Use either label or display_name, not both.")
+                principal_id = self.server.store.enroll_agent(
+                    self._bearer(), body.get("display_name", body.get("label")),
+                    body.get("description", ""),
+                )
                 self._write(201, {"schema_version": 1, "principal_id": principal_id})
                 return
             if self.path == "/v1/operator/mcp-tools":
@@ -200,6 +214,33 @@ class BrokerRequestHandler(BaseHTTPRequestHandler):
                     body.get("effect", ""), body.get("descriptor"),
                 )
                 self._write(201, result)
+                return
+            if self.path == "/v1/operator/cooperative-sinks":
+                body = self._body({"sink_id", "endpoint", "key_file", "credential_id", "capability"})
+                result = self.server.store.register_trusted_sink(
+                    self._bearer(), body.get("sink_id", ""), body.get("endpoint", ""),
+                    body.get("key_file", ""), body.get("credential_id", ""),
+                    body.get("capability", "atomic_sqlite_v1"))
+                self._write(201, result)
+                return
+            if self.path == "/v1/operator/cooperative-routes":
+                body = self._body({"tool_id", "sink_id"})
+                result = self.server.store.bind_cooperative_route(
+                    self._bearer(), body.get("tool_id", ""), body.get("sink_id", ""))
+                self._write(201, result)
+                return
+            if self.path == "/v1/operator/cooperative-fences/sync":
+                body = self._body({"revocation_id", "limit", "force"})
+                result = self.server.store.sync_cooperative_fences(
+                    self._bearer(), body.get("revocation_id"), body.get("limit", 32),
+                    force=body.get("force", True))
+                self._write(200, result)
+                return
+            if self.path == "/v1/operator/current-enforcement/verify":
+                body = self._body({"revocation_id"})
+                result = self.server.store.verify_current_cooperative_fences(
+                    self._bearer(), body.get("revocation_id"))
+                self._write(200, result)
                 return
             if self.path == "/v1/operator/runs":
                 body = self._body({"agent_id", "scopes", "ttl_seconds"})
@@ -271,6 +312,16 @@ class BrokerRequestHandler(BaseHTTPRequestHandler):
                 )
                 self._write(200, {"schema_version": 1, **result})
                 return
+            cooperative_suffix = "/cooperative-commit"
+            if self.path.startswith(prefix) and self.path.endswith(cooperative_suffix):
+                job_id = self.path[len(prefix):-len(cooperative_suffix)]
+                if not job_id or "/" in job_id:
+                    raise NotFound("Queue job was not found.")
+                body = self._body({"dispatch_id"})
+                result = self.server.store.execute_cooperative_remote(
+                    self._bearer(), job_id, body.get("dispatch_id", ""))
+                self._write(200, {"schema_version": 1, **result})
+                return
             ambiguous_suffix = "/ambiguous"
             if self.path.startswith(prefix) and self.path.endswith(ambiguous_suffix):
                 job_id = self.path[len(prefix):-len(ambiguous_suffix)]
@@ -282,10 +333,14 @@ class BrokerRequestHandler(BaseHTTPRequestHandler):
                 self._write(200, {"schema_version": 1, **result})
                 return
             if self.path == "/v1/operator/revocations":
-                body = self._body({"grant_id", "reason"})
+                body = self._body({"grant_id", "reason", "expected_snapshot_seq"})
                 result = self.server.store.revoke(
-                    self._bearer(), body.get("grant_id", ""), body.get("reason", "operator_request")
+                    self._bearer(), body.get("grant_id", ""), body.get("reason", "operator_request"),
+                    body.get("expected_snapshot_seq"),
                 )
+                if self.server.store.pending_fence_count(self._bearer(), result["revocation_id"]):
+                    self.server.store.sync_cooperative_fences(self._bearer(), result["revocation_id"])
+                    result = self.server.store.receipt(self._bearer(), result["revocation_id"])
                 self._write(201, result)
                 return
             evidence_prefix = "/v1/operator/test/mock-remote/"
@@ -316,15 +371,32 @@ class BrokerRequestHandler(BaseHTTPRequestHandler):
             self._write(405, {"error": {"code": "METHOD_NOT_ALLOWED", "message": "Method not allowed."}})
 
 
-def serve(store: AuthorityStore, port: int) -> None:
+def serve(store: AuthorityStore, port: int, *, operator_token: str | None = None) -> None:
     if not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("Port must be between 0 and 65535.")
     store.recover_queue_after_restart()
     server = _BoundedThreadingHTTPServer(("127.0.0.1", port), BrokerRequestHandler, store)
+    stop_reconciler = threading.Event()
+    reconciler: threading.Thread | None = None
+    if operator_token:
+        def reconcile_outbox() -> None:
+            while not stop_reconciler.wait(1.0):
+                try:
+                    store.sync_cooperative_fences(operator_token, limit=8, force=False)
+                    store.reconcile_cooperative_obligations(operator_token, limit=16)
+                except Exception:
+                    # Durable state stays pending; diagnostics never include credentials or payloads.
+                    continue
+        reconciler = threading.Thread(target=reconcile_outbox, name="grantfence-fence-outbox",
+                                      daemon=True)
+        reconciler.start()
     try:
         print(json.dumps({"event": "broker_ready", "host": "127.0.0.1",
                           "port": server.server_port}), file=sys.stdout, flush=True)
         server.serve_forever(poll_interval=0.1)
     finally:
+        stop_reconciler.set()
+        if reconciler is not None:
+            reconciler.join(timeout=2.0)
         server.server_close()
 

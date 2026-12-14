@@ -1,4 +1,9 @@
 .venv/
+frontend/node_modules/
+frontend/.playwright/
+frontend/test-results/
+frontend/playwright-report/
+frontend/tsconfig.tsbuildinfo
 __pycache__/
 .pytest_cache/
 .ruff_cache/

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import shutil
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -354,6 +355,27 @@ def build_parser() -> argparse.ArgumentParser:
     approve.add_argument("--route", required=True)
     registry = mcp_sub.add_parser("registry", help="show registered MCP routes")
     registry.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    sink = sub.add_parser("sink", help="operator management for the local cooperative sink profile")
+    sink_sub = sink.add_subparsers(dest="sink_command", required=True)
+    sink_register = sink_sub.add_parser("register", help="register one trusted loopback sink")
+    sink_register.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    sink_register.add_argument("--id", required=True)
+    sink_register.add_argument("--endpoint", required=True)
+    sink_register.add_argument("--key-file", required=True, type=Path)
+    sink_register.add_argument("--credential-id", required=True)
+    sink_bind = sink_sub.add_parser("bind", help="bind one approved MCP route to a registered sink")
+    sink_bind.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    sink_bind.add_argument("--tool", required=True)
+    sink_bind.add_argument("--sink", required=True)
+    sink_list = sink_sub.add_parser("list", help="list trusted sinks without credential values")
+    sink_list.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    sink_sync = sink_sub.add_parser("sync", help="retry durable remote fence requests")
+    sink_sync.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    sink_sync.add_argument("--revocation")
+    sink_sync.add_argument("--limit", type=int, default=32)
+    sink_verify = sink_sub.add_parser("verify", help="challenge sinks and inspect current cooperative enforcement")
+    sink_verify.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    sink_verify.add_argument("--revocation")
     proxy = sub.add_parser("mcp-proxy", help="run the official MCP SDK stdio authority proxy")
     proxy.add_argument("--config", required=True, type=Path)
     proxy.add_argument("--agent-token-file", required=True, type=Path)
@@ -382,6 +404,30 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--json", action="store_true")
     doctor.add_argument("--test", action="store_true",
                         help="run a harmless synthetic local revoke/effect fixture in temporary state")
+    console = sub.add_parser("console", help="serve the local operator Control Center (read-only unless controls are explicitly enabled)")
+    console.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    console.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
+    console.add_argument("--port", type=int, default=0,
+                         help="loopback port; 0 selects an ephemeral port")
+    console.add_argument("--enable-revocation-controls", action="store_true",
+                         help="opt in to a separately authenticated dashboard revoke session")
+    runtime = sub.add_parser("runtime", help="experimental disposable process isolation reference profile")
+    runtime_sub = runtime.add_subparsers(dest="runtime_command", required=True)
+    runtime_backend = runtime_sub.add_parser("backend", help="show local isolation backend availability")
+    runtime_backend.add_argument("--json", action="store_true", help="emit machine-readable status")
+    runtime_run = runtime_sub.add_parser("run", help="run a command in an experimental isolated workspace")
+    runtime_run.add_argument("--state-dir", type=Path, default=Path(".grantfence"))
+    runtime_run.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
+    runtime_run.add_argument("--agent-id", required=True,
+                             help="operator-selected existing principal ID; not passed into the child")
+    runtime_run.add_argument("--grant-id", required=True,
+                             help="operator-selected active Grant ID; not passed into the child")
+    runtime_run.add_argument("--agent-token-file", type=Path,
+                             help="optional owner-only Agent token file; enables runtime-bound MCP relay")
+    runtime_run.add_argument("--protect", action="append", required=True, type=Path,
+                             help="synthetic or explicitly protected local path (repeatable)")
+    runtime_run.add_argument("argv", nargs=argparse.REMAINDER,
+                             help="command and arguments after --")
     return parser
 
 
@@ -437,6 +483,119 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(render_human(report))
             return 0
+        if args.command == "console":
+            _store, operator = _state(args.state_dir)
+            from grantfence.console import serve_console
+            serve_console(broker_endpoint=args.endpoint, operator_token=operator, port=args.port,
+                          enable_revocation_controls=args.enable_revocation_controls)
+            return 0
+        if args.command == "runtime":
+            from grantfence.runtime_isolation import RuntimeIsolationError
+            from grantfence.runtime_backend import current_runtime_backend
+
+            backend = current_runtime_backend()
+            if args.runtime_command == "backend":
+                status = backend.backend_status()
+                if args.json:
+                    _dump(status, True)
+                else:
+                    print(f"Backend: {status['backend']}\nAvailable: {status['available']}\n"
+                          f"Deprecated by platform: {status.get('deprecated_by_platform', False)}\n"
+                          f"Network policy: {status['network_policy']}\n"
+                          f"Resource limits: {status.get('resource_limits', 'not reported')}")
+                return 0 if status["available"] else 2
+            if not args.argv or args.argv[0] != "--":
+                raise ValueError("Runtime command must follow an explicit `--` separator.")
+            command = args.argv[1:]
+            if not command:
+                raise ValueError("A command is required after `--`.")
+            store, operator = _state(args.state_dir)
+            ready = _request(args.endpoint, "/readyz")
+            if ready.get("broker_id") != store.broker_id:
+                raise ValueError("Runtime state directory does not match the connected Broker.")
+            snapshot = _request(args.endpoint, "/v1/operator/console-snapshot", token=operator)
+            grant = next((item for item in snapshot["grants"]
+                          if item["grant_id"] == args.grant_id), None)
+            if (grant is None or grant["subject_principal"] != args.agent_id or
+                    grant["display_state"] != "ACTIVE"):
+                raise ValueError("Selected Grant is missing, inactive, or bound to another Agent.")
+            protected = tuple(path.resolve(strict=True) for path in args.protect)
+            protected += (args.state_dir.resolve(strict=True),)
+            token_path = args.agent_token_file
+            if token_path is not None:
+                protected += (token_path.resolve(strict=True),)
+            relay = None
+            relay_directory = None
+            try:
+                if token_path is not None:
+                    import stat
+                    from grantfence.runtime_relay import RuntimeMcpRelay
+                    info = token_path.stat()
+                    if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) & 0o077:
+                        raise ValueError("Agent token file must be a regular owner-only file (mode 0600).")
+                    agent_token = token_path.read_text(encoding="utf-8").strip()
+                    if not agent_token or len(agent_token) > 256:
+                        raise ValueError("Agent token file is empty or invalid.")
+                    relay_options: dict[str, Any] = {}
+                    if backend.uses_unix_socket:
+                        relay_directory = Path(tempfile.mkdtemp(prefix="gfr-", dir="/tmp"))
+                        os.chmod(relay_directory, 0o700)
+                        relay_options = {
+                            "unix_socket_path": relay_directory / "mcp.sock",
+                            "child_unix_socket_path": "/run/grantfence/mcp.sock",
+                        }
+                    relay = RuntimeMcpRelay(args.endpoint, agent_token,
+                        expected_grant_id=args.grant_id, expected_principal_id=args.agent_id,
+                        **relay_options).start()
+                result = backend.run_isolated(command, protected_paths=protected,
+                    broker_endpoint=relay.base_url if relay is not None else args.endpoint,
+                    child_env=relay.child_environment if relay is not None else None,
+                    runtime_id=relay.runtime_id if relay is not None else None,
+                    relay_socket_path=(relay.unix_socket_path if relay is not None
+                                       and backend.uses_unix_socket else None))
+            except RuntimeIsolationError as exc:
+                raise ValueError(str(exc)) from exc
+            finally:
+                if relay is not None:
+                    relay.close()
+                if relay_directory is not None:
+                    shutil.rmtree(relay_directory, ignore_errors=True)
+            linux_backend = backend.name.startswith("linux-")
+            _dump({
+                "schema_version": 1,
+                "runtime_id": result.runtime_id,
+                "agent_principal_id": args.agent_id,
+                "grant_id": args.grant_id,
+                "grant_state_at_start": grant["display_state"],
+                "backend": result.backend,
+                "profile": backend.profile,
+                "network_policy": (("private network namespace; one private UDS relay; no TCP egress"
+                                    if relay is not None else
+                                    "private network namespace; no TCP egress") if linux_backend else
+                                   ("runtime-bound MCP relay localhost TCP port only; no internet egress"
+                                    if relay is not None else
+                                    "broker localhost TCP port only; no internet egress")),
+                "resource_limits": ("NOT_ENFORCED_CGROUP_V2_NOT_DELEGATED" if linux_backend else
+                                    "not reported by Seatbelt prototype"),
+                "credentials_passed_to_child": relay is not None,
+                "privileged_credentials_passed_to_child": False,
+                "broker_agent_token_passed_to_child": False,
+                "operator_credentials_passed_to_child": False,
+                "runtime_capability_kind": "restricted_grant_bound_mcp" if relay is not None else None,
+                "exit_code": result.exit_code,
+                "elapsed_seconds": round(result.elapsed_seconds, 6),
+                "workspace_write_allowed_by_profile": result.workspace_write_allowed_by_profile,
+                "disposable_root_removed": result.root_removed,
+                "runtime_identity_is_host_metadata_only": True,
+                "mediation_inside_runtime": ("RUNTIME_BOUND_MCP_RELAY" if relay is not None
+                                             else "NOT_IMPLEMENTED"),
+                "runtime_capability_passed_to_child": relay is not None,
+                "unimplemented": (["framework Agent launch", "runtime Control Center state"]
+                                  if relay is not None else
+                                  ["MCP connector isolation", "per-operation authority checks inside runtime",
+                                   "framework Agent launch", "runtime Control Center state"]),
+            }, True)
+            return result.exit_code
         if args.command == "mcp":
             if args.mcp_command == "inspect":
                 try:
@@ -459,6 +618,21 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             _dump(approve_route(args.config, args.state_dir, args.route), True)
             return 0
+        if args.command == "sink":
+            store, operator = _state(args.state_dir)
+            if args.sink_command == "register":
+                result = store.register_trusted_sink(operator, args.id, args.endpoint,
+                    args.key_file, args.credential_id)
+            elif args.sink_command == "bind":
+                result = store.bind_cooperative_route(operator, args.tool, args.sink)
+            elif args.sink_command == "list":
+                result = {"sinks": store.trusted_sink_registry(operator)}
+            elif args.sink_command == "verify":
+                result = store.verify_current_cooperative_fences(operator, args.revocation)
+            else:
+                result = store.sync_cooperative_fences(operator, args.revocation, args.limit)
+            _dump(result, True)
+            return 0
         if args.command == "init":
             store, _ = _state(args.state_dir, create=True)
             _dump({"schema_version": 1, "state_dir": str(args.state_dir.resolve()),
@@ -469,30 +643,38 @@ def main(argv: list[str] | None = None) -> int:
             args.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
             lock_fd = acquire_daemon_lock(args.state_dir)
             try:
-                store, _ = _state(args.state_dir)
-                serve(store, args.port)
+                store, operator = _state(args.state_dir)
+                serve(store, args.port, operator_token=operator)
             finally:
                 os.close(lock_fd)
             return 0
         if args.command == "demo":
+            temporary_state = args.state_dir is None
             state_dir = args.state_dir or Path(tempfile.mkdtemp(prefix="grantfence-demo-"))
-            store, operator = _state(state_dir, create=True)
-            result = _demo(state_dir, store, operator)
-            _dump(result, args.json)
-            checks = result["observations"]
-            passed = all((
-                checks["root_denied_after_revoke"], checks["child_denied_after_revoke"],
-                checks["independent_grant_allowed_after_revoke"],
-                checks["root_denied_after_process_restart"], checks["child_denied_after_process_restart"],
-                checks["remote_dispatch_denied_after_revoke"],
-                checks["remote_dispatch_denied_after_process_restart"],
-                checks["remote_initial_receipt_unknown"], checks["late_remote_effect_observed"],
-                checks["remote_receipt_remains_unknown_after_evidence"],
-                not checks["forbidden_local_post_revoke_effects"],
-                result["receipt"]["outcome"] == "CLOSED",
-                result["remote_receipt"]["outcome"] == "UNKNOWN",
-            ))
-            return 0 if passed else 5
+            try:
+                store, operator = _state(state_dir, create=True)
+                result = _demo(state_dir, store, operator)
+                if temporary_state:
+                    result["state_database"] = "temporary state removed after demo"
+                    result["cleanup"] = "temporary database and operator token removed"
+                _dump(result, args.json)
+                checks = result["observations"]
+                passed = all((
+                    checks["root_denied_after_revoke"], checks["child_denied_after_revoke"],
+                    checks["independent_grant_allowed_after_revoke"],
+                    checks["root_denied_after_process_restart"], checks["child_denied_after_process_restart"],
+                    checks["remote_dispatch_denied_after_revoke"],
+                    checks["remote_dispatch_denied_after_process_restart"],
+                    checks["remote_initial_receipt_unknown"], checks["late_remote_effect_observed"],
+                    checks["remote_receipt_remains_unknown_after_evidence"],
+                    not checks["forbidden_local_post_revoke_effects"],
+                    result["receipt"]["outcome"] == "CLOSED",
+                    result["remote_receipt"]["outcome"] == "UNKNOWN",
+                ))
+                return 0 if passed else 5
+            finally:
+                if temporary_state:
+                    shutil.rmtree(state_dir, ignore_errors=True)
         if args.command == "status":
             _, operator = _state(args.state_dir)
             _dump(_request(args.endpoint, "/v1/operator/status", token=operator), args.json)

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="920" viewBox="0 0 1500 920" role="img" aria-labelledby="title desc">
+  <title id="title">GrantFence runtime authority control architecture</title>
+  <desc id="desc">Selected agent tool calls pass through a local MCP relay or framework adapter into the Broker and security kernel. SQLite stores authority and operation state. The Broker dispatches to a configured upstream or a registered cooperative sink. Trusted terminal evidence returns to the closure verifier. The model provider and runtime isolation boundaries are explicitly marked as unverified or scoped.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#386a65"/></marker>
+    <marker id="dasharrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#858b91"/></marker>
+    <style>
+      .bg{fill:#f5f7f7}.title{font:700 34px system-ui,sans-serif;fill:#182528}.sub{font:16px system-ui,sans-serif;fill:#536467}.box{fill:#fff;stroke:#cbd7d5;stroke-width:2;rx:16}.core{fill:#e8f4f1;stroke:#79aaa2;stroke-width:2;rx:16}.external{fill:#fbfaf4;stroke:#c9b775;stroke-width:2;rx:16}.unverified{fill:#f3f3f3;stroke:#9ba0a4;stroke-width:2;stroke-dasharray:8 7;rx:16}.h{font:700 20px system-ui,sans-serif;fill:#183431}.p{font:15px system-ui,sans-serif;fill:#435355}.small{font:13px system-ui,sans-serif;fill:#59686a}.arrow{fill:none;stroke:#386a65;stroke-width:3;marker-end:url(#arrow)}.darrow{fill:none;stroke:#858b91;stroke-width:2.5;stroke-dasharray:8 7;marker-end:url(#dasharrow)}.group{fill:none;stroke:#77918c;stroke-width:2;stroke-dasharray:9 8;rx:22}.tag{font:700 12px system-ui,sans-serif;letter-spacing:1px;fill:#47746e}.badge{font:700 12px system-ui,sans-serif;fill:#616a6b}
+    </style>
+  </defs>
+  <rect class="bg" width="1500" height="920"/>
+  <text class="title" x="58" y="65">GrantFence — Runtime Authority Control</text>
+  <text class="sub" x="58" y="96">A local enforcement path for explicitly registered tools; closure evidence is sink-contract scoped.</text>
+
+  <rect class="group" x="38" y="135" width="424" height="368"/>
+  <text class="tag" x="60" y="165">AGENT / RUNTIME SIDE</text>
+  <rect class="box" x="64" y="190" width="360" height="120"/>
+  <text class="h" x="88" y="228">Agent / Framework Runtime</text>
+  <text class="p" x="88" y="258">Untrusted caller; selects tools and arguments</text>
+  <text class="p" x="88" y="283">LangChain · LangGraph · Agents SDK · MCP host</text>
+  <rect class="unverified" x="64" y="337" width="360" height="130"/>
+  <text class="h" x="88" y="375">Optional OS runtime profile</text>
+  <text class="p" x="88" y="405">Bubblewrap / macOS Seatbelt, scoped only</text>
+  <text class="small" x="88" y="434">Exact a2 Debian qualification: NOT_RUN</text>
+
+  <rect class="core" x="515" y="208" width="330" height="250"/>
+  <text class="tag" x="540" y="240">MEDIATION</text>
+  <text class="h" x="540" y="276">MCP stdio Relay / Proxy</text>
+  <text class="p" x="540" y="308">Pinned registered tool routes and schemas</text>
+  <text class="p" x="540" y="336">Broker admission and dispatch reservation</text>
+  <text class="p" x="540" y="364">Dispatch-time authority revalidation</text>
+  <text class="small" x="540" y="420">Adapter forwards; it does not grant authority</text>
+
+  <rect class="core" x="910" y="178" width="340" height="310"/>
+  <text class="tag" x="936" y="212">TRUSTED LOCAL CONTROL PLANE</text>
+  <text class="h" x="936" y="250">Broker + Security Kernel</text>
+  <text class="p" x="936" y="283">Grant lineage · epochs · exact scopes</text>
+  <text class="p" x="936" y="311">Admission · revoke · durable queue</text>
+  <text class="p" x="936" y="339">Receipt and event evidence</text>
+  <text class="small" x="936" y="389">Operator API is separate from Agent API</text>
+  <text class="small" x="936" y="425">Bound to local loopback</text>
+
+  <rect class="box" x="1300" y="198" width="165" height="255"/>
+  <text class="h" x="1320" y="238">SQLite</text>
+  <text class="p" x="1320" y="272">Authority</text>
+  <text class="p" x="1320" y="300">Queue / leases</text>
+  <text class="p" x="1320" y="328">Effects</text>
+  <text class="p" x="1320" y="356">Receipts</text>
+  <text class="small" x="1320" y="405">Short serialized</text>
+  <text class="small" x="1320" y="426">transactions</text>
+
+  <rect class="external" x="515" y="594" width="330" height="190"/>
+  <text class="tag" x="540" y="627">EXTERNAL EFFECT BOUNDARY</text>
+  <text class="h" x="540" y="665">Configured MCP Upstream</text>
+  <text class="p" x="540" y="698">May complete after dispatch or timeout</text>
+  <text class="p" x="540" y="726">Generic closure remains UNKNOWN</text>
+  <text class="small" x="540" y="756">Not transactionally fenced by GrantFence</text>
+
+  <rect class="core" x="910" y="594" width="340" height="190"/>
+  <text class="tag" x="936" y="627">REGISTERED COOPERATIVE PROFILE</text>
+  <text class="h" x="936" y="665">Effect Sink + Atomic Fence</text>
+  <text class="p" x="936" y="698">Sink owns the protected effect</text>
+  <text class="p" x="936" y="726">Effect and fence share its transaction</text>
+  <text class="small" x="936" y="756">CLOSED only within this contract</text>
+
+  <rect class="box" x="64" y="594" width="360" height="190"/>
+  <text class="tag" x="88" y="627">OPERATOR VISIBILITY</text>
+  <text class="h" x="88" y="665">Read-only Control Center</text>
+  <text class="p" x="88" y="698">Authority graph · operations · receipts</text>
+  <text class="p" x="88" y="726">Impact preview is a snapshot</text>
+  <text class="small" x="88" y="756">Broker-backed; no direct SQLite writes</text>
+
+  <rect class="unverified" x="1300" y="594" width="165" height="190"/>
+  <text class="h" x="1320" y="638">Model Gateway</text>
+  <text class="p" x="1320" y="672">Offline fixture</text>
+  <text class="p" x="1320" y="700">or provider path</text>
+  <text class="small" x="1320" y="739">Actual isolated</text>
+  <text class="small" x="1320" y="760">LLM: BLOCKED</text>
+
+  <path class="arrow" d="M 424 250 C 465 250 475 270 515 270"/>
+  <text class="small" x="438" y="231">protected call</text>
+  <path class="arrow" d="M 845 300 L 910 300"/>
+  <text class="small" x="850" y="282">authenticated API</text>
+  <path class="arrow" d="M 1250 300 L 1300 300"/>
+  <text class="small" x="1250" y="280">read/write</text>
+  <path class="arrow" d="M 1078 488 C 1050 540 820 540 760 594"/>
+  <text class="small" x="845" y="544">authorized dispatch</text>
+  <path class="darrow" d="M 760 458 L 760 594"/>
+  <text class="small" x="768" y="526">upstream call</text>
+  <path class="arrow" d="M 845 694 L 910 694"/>
+  <text class="small" x="848" y="676">registered sink only</text>
+  <path class="arrow" d="M 424 670 C 560 520 820 510 910 427"/>
+  <text class="small" x="530" y="530">operator API</text>
+  <path class="darrow" d="M 424 412 C 760 535 1135 535 1300 655"/>
+  <text class="small" x="1010" y="523">optional model path; no live LLM qualification</text>
+  <path class="darrow" d="M 1080 594 C 1130 520 1150 500 1150 488"/>
+  <text class="small" x="1160" y="552">terminal evidence</text>
+
+  <line x1="62" y1="850" x2="112" y2="850" class="arrow"/>
+  <text class="small" x="124" y="855">tested local data/control path</text>
+  <line x1="390" y1="850" x2="440" y2="850" class="darrow"/>
+  <text class="small" x="452" y="855">scoped, optional, or unverified path</text>
+  <text class="badge" x="1010" y="855">Revocation blocks new work; it does not imply external cancellation.</text>
+</svg>

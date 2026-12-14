@@ -1,0 +1,40 @@
+{
+  "name": "grantfence-control-center",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint --deny-warnings --react-plugin --jsx-a11y-plugin src e2e playwright.config.ts playwright.installed.config.ts playwright.multisink.config.ts playwright.installed-multisink.config.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:multisink": "playwright test --config=playwright.multisink.config.ts",
+    "test:e2e:installed-multisink": "playwright test --config=playwright.installed-multisink.config.ts"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "1.3.4",
+    "@radix-ui/react-tooltip": "1.4.4",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-table": "8.21.3",
+    "@xyflow/react": "13.1.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "3.9.0",
+    "tailwind-merge": "3.7.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.3.1",
+    "oxlint": "1.97.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

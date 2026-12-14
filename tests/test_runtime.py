@@ -111,6 +111,24 @@ def test_independent_broker_api_authentication_revoke_and_restart(tmp_path):
         # Agent credentials cannot call operator routes; browser-origin and Host spoofing fail.
         status, _ = _request(endpoint, "/v1/operator/status", token=run["agent_token"])
         assert status == 401
+        status, _ = _request(endpoint, "/v1/operator/console-snapshot", token=run["agent_token"])
+        assert status == 401
+        status, snapshot = _request(endpoint, "/v1/operator/console-snapshot", token=operator)
+        assert status == 200
+        assert snapshot["status"]["active_grants"] == 1
+        assert run["agent_token"] not in json.dumps(snapshot)
+        assert "content" not in json.dumps(snapshot)
+        status, enrolled = _request(endpoint, "/v1/operator/agents", token=operator,
+            body={"display_name": "Fixture agent", "description": "Local test identity only."})
+        assert status == 201
+        status, snapshot = _request(endpoint, "/v1/operator/console-snapshot", token=operator)
+        profile = next(agent for agent in snapshot["agents"]
+                       if agent["principal_id"] == enrolled["principal_id"])
+        assert profile["display_name"] == "Fixture agent"
+        assert profile["description"] == "Local test identity only."
+        status, malformed_profile = _request(endpoint, "/v1/operator/agents", token=operator,
+            body={"label": "legacy", "display_name": "ambiguous"})
+        assert status == 422 and malformed_profile["error"]["code"] == "INVALID_REQUEST"
         status, _ = _request(endpoint, "/v1/operator/status", token=operator,
                              headers={"Origin": "https://example.invalid"})
         assert status == 403

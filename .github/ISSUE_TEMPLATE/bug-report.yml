@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a reproducible GrantFence defect (do not include secrets or sensitive security details).
+title: "[Bug]: "
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: "For suspected vulnerabilities, do not use a public issue. No private reporting channel is configured yet; see SECURITY.md."
+  - type: input
+    id: version
+    attributes:
+      label: Version and artifact SHA-256
+      placeholder: "0.0.1a2 / ..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, architecture, Python, and uv versions
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Exact reproduction steps
+      description: Include commands and exit codes. Remove tokens, private paths, and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or evidence reference
+    validations:
+      required: false

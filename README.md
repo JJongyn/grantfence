@@ -1,41 +1,58 @@
 <div align="center">
 
-![GrantFence — enforce authority at the action boundary](docs/assets/grantfence-hero.png)
+![GrantFence wordmark](docs/assets/grantfence-hero.png)
 
 # GrantFence
 
-### Revoke delegated agent authority. Know what stopped—and what is still unknown.
+**Revoke authority. Contain effects. Verify what happened.**
 
-**A local control plane for existing AI agents.** GrantFence routes explicitly protected tool calls
-through an independent Broker, checks authority when work is admitted, and keeps uncertain external
-effects marked `UNKNOWN`.
+### Runtime Authority Control & Verified Effect Containment for AI Agents
 
-[Quick Start](#quick-start) · [Connect an MCP server](#protect-an-existing-mcp-server) ·
-[Security boundary](#what-grantfence-does-and-does-not-control) ·
-[Compatibility](docs/compatibility.md) · [Security policy](SECURITY.md)
+[English](README.md) · [한국어](README.ko.md) · [Documentation](docs/index.md) · [Security](SECURITY.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![Status: experimental alpha](https://img.shields.io/badge/status-experimental%20alpha-orange)
 
 </div>
 
-> **Alpha candidate. Not independently security audited.** Local and fixture results demonstrate
-> only the tested paths below. Do not rely on GrantFence as an OS sandbox or as proof that an
-> arbitrary external operation has stopped.
+> **Experimental local alpha. Not production-certified or independently security audited.**
+> These results cover named local fixture paths only. GrantFence is not a general-purpose sandbox
+> and cannot prove that arbitrary external work has stopped.
 
-## Why GrantFence
+AI agents can delegate permissions, call tools, and start external work. Stopping an agent process
+does not necessarily revoke delegated authority or tell you whether work already sent elsewhere can
+still take effect. GrantFence adds an operator-controlled authority boundary around selected tool
+calls: a separate Broker checks scoped grants, admits or rejects work, and records evidence about
+effects. It complements agent frameworks and does not depend on an LLM provider.
 
-Agent frameworks decide what to call. GrantFence gives a trusted operator a separate place to issue
-scoped authority, enforce it at the Broker, and revoke future work without trusting an agent's own
-decision. It complements existing agents and does not depend on a particular model or provider.
+**Revoking a grant blocks new protected reservations in its lineage.** It does not undo committed
+effects or automatically stop a request already dispatched to an upstream system. Historical
+closure and current enforcement are separate observations. If trusted terminal evidence is missing,
+the external outcome remains `UNKNOWN`.
 
-The critical distinction is between **blocking new work** and **proving old work can no longer
-produce an effect**. Revocation blocks new reservations for a revoked grant lineage. A request that
-was already dispatched can still finish outside the Broker. GrantFence reports that outcome as
-`UNKNOWN` unless the sink provides independently trusted terminal-fencing evidence.
+## See the fixture demonstration
 
-## Quick Start
+These are real Control Center screenshots from the installed 0.0.1a2 candidate connected to the
+local Broker and cooperative sink fixtures. Agent A and Agent B are deterministic fixture clients,
+not LLM agents. The run showed A's protected call denied after revocation, B's independent grant
+continuing, and historical receipt data kept separate from a later current-state mismatch.
 
-The first demo runs locally, requires no API key, model download, Docker, or external service, and
-uses temporary state. It is currently available from a source checkout; GrantFence has not been
-published to PyPI.
+| Authority lineage | Read-only blast-radius preview |
+|---|---|
+| ![Two independent root grants and one delegated descendant in the Authority Explorer](docs/assets/alpha-demo-authority.png) | ![Revocation preview showing affected descendants, independent grants, and uncertain work](docs/assets/alpha-demo-blast-radius.png) |
+
+| Historical receipt and current enforcement | Scoped cooperative closure |
+|---|---|
+| ![Historical receipt remains visible alongside a later current sink mismatch](docs/assets/alpha-demo-history-current.png) | ![Scoped cooperative receipt marked CLOSED](docs/assets/alpha-demo-closed.png) |
+
+The recorded browser run observed two authorized calls from A before revocation, a `403 / AUTHORITY_REVOKED` denial afterward, no increase in A's remote reservation count (`2 → 2`), and a successful protected effect under B's independent grant. Two cooperative sinks provided evidence for the registered fixture contract. A separate generic MCP outcome remained `UNKNOWN`. Details and exact scope: [Qualification record](docs/qualification.md).
+
+See the [90-second screenshot walkthrough](docs/demo.md) for a narrated sequence and reproduction steps.
+
+## Quickstart
+
+The reference demo needs Python 3.12, `uv`, and no API key, model download, Docker, or external
+service. GrantFence is not published to PyPI. From a source checkout:
 
 ```bash
 uv python install 3.12.14
@@ -43,154 +60,146 @@ uv sync --locked --python 3.12.14 --managed-python --extra dev
 uv run --locked grantfence demo --json
 ```
 
-The demo exercises a protected local effect, revokes the grant, confirms that the root and child
-are denied while an independent grant survives, then restarts the Broker and checks the persisted
-revocation. A separate delayed mock remote effect is observed after revoke; its receipt remains
-`UNKNOWN`. The local `CLOSED` receipt is scoped to the synchronous SQLite sink and recorded grant
-lineage. The demo does not call a real tool or LLM.
+The fixture demo creates temporary state, demonstrates root and delegated-grant revocation, confirms
+an independent grant still works, and checks persisted state after Broker restart. The synchronous
+SQLite sink's `CLOSED` result is limited to that local transaction. A delayed mock remote effect is
+kept `UNKNOWN`; the demo does not call an actual LLM or production tool.
 
-For a read-only diagnostic and a harmless built-in fixture run:
+### Run the installed MCP fixture
 
-```bash
-uv run --locked grantfence doctor --json
-uv run --locked grantfence doctor --test --json
-```
-
-`doctor` reports absent inputs as `UNKNOWN` or `NOT_TESTED`; `--test` uses a temporary local fixture
-and does not launch a configured upstream or use a user Agent.
-
-## Protect an existing MCP server
-
-GrantFence's supported integration is a local MCP **stdio** proxy using the official MCP Python SDK
-2.2.0. Keep your existing upstream server and point your MCP client at the GrantFence proxy. First
-install the optional dependencies and create a private state directory:
+The following script builds and installs a fresh Wheel from the source tree, then connects an
+official MCP Python SDK Client to GrantFence's stdio Proxy, Broker, local upstream fixture, and an
+independent JSONL sink:
 
 ```bash
-uv sync --locked --python 3.12.14 --managed-python --extra dev --extra mcp --extra connect
-uv run --locked grantfence init --state-dir ./.grantfence
-uv run --locked grantfence serve --state-dir ./.grantfence --port 8765
+DEMO_OUT="/tmp/grantfence-mcp-demo-$(date +%Y%m%d-%H%M%S)"
+examples/installed-mcp-demo.sh "$DEMO_OUT"
+# Inspect $DEMO_OUT/transcript.json and $DEMO_OUT/independent-effect-sink.jsonl first.
+rm -rf "$DEMO_OUT"
 ```
 
-In another terminal, copy [`examples/mcp-stdio/proxy.toml`](examples/mcp-stdio/proxy.toml) to an
-operator-owned file. Replace the example executable, working directory, route IDs and upstream
-tool names with values for an MCP server you trust. Keep the profile private and do not place
-credentials in its upstream environment map. Discovery launches the configured server, so use only
-a trusted command.
+It needs `uv` and package-index access to install the optional MCP dependencies. It does not use an
+API key, model/provider API, external MCP service, or user MCP configuration. It records the
+pre-revocation success, post-revocation denial, reservation count, independent-grant survival, and
+sink observations in a new evidence directory. Generic upstream closure remains `UNKNOWN` without
+a trusted terminal-fencing contract. The script removes its temporary Broker state and tokens;
+the evidence directory is left for inspection and is removed by the final command above.
 
-```bash
-cp examples/mcp-stdio/proxy.toml ./proxy.toml
-uv run --locked grantfence mcp inspect --config ./proxy.toml
-uv run --locked grantfence mcp approve --state-dir ./.grantfence \
-  --config ./proxy.toml --route local.files.write
-uv run --locked grantfence mcp registry --state-dir ./.grantfence
-```
+## What GrantFence provides
 
-Grant only the exact approved route. Save the one-time token without printing it to the terminal or
-putting it in a prompt, model context, trace, checkpoint, or source file:
+- **Scoped delegated authority.** An operator grants exact registered tool scopes. Delegation keeps
+  an immutable single-parent lineage and cannot widen its parent's scope or expiry.
+- **Runtime revocation.** Revoking a grant invalidates its descendants and blocks new Broker
+  reservations for that lineage. Unrelated grants remain independent in the tested profiles.
+- **MCP mediation.** The tested local profile uses the official MCP Python SDK 2.2.0 over stdio.
+  Protected calls pass through the Broker and SQLite-backed reservation/revalidation path.
+- **Experimental runtime profiles.** Linux Bubblewrap and macOS Seatbelt wrappers are opt-in and
+  separately scoped. See their exact platform qualification and unsupported paths before use.
+- **Cooperative effect fencing.** A registered fixture sink can provide terminal evidence only
+  when that sink controls the effect and atomically enforces the documented fence contract. This
+  does not make an arbitrary upstream MCP server fenceable.
+- **Receipts and current-state checks.** Immutable receipt history describes a recorded revision;
+  a fresh sink challenge reports current enforcement separately. Neither substitutes for the
+  other.
+- **Operator visibility.** The local Control Center shows grant lineage, operations, receipts,
+  uncertain obligations, and a read-only blast-radius preview. Optional fixture mutation controls
+  are not a remote administration service.
 
-```bash
-umask 077
-uv run --locked grantfence run create --state-dir ./.grantfence \
-  --agent local-client --scope local.files.write --json > ./.grantfence/grant-once.json
-python -c 'import json; from pathlib import Path; p=Path("./.grantfence/agent.token"); p.write_text(json.load(open("./.grantfence/grant-once.json"))["agent_token"] + "\n"); p.chmod(0o600)'
-rm ./.grantfence/grant-once.json
-```
+## Architecture
 
-Configure your **test or operator-controlled MCP client** to launch this stdio command:
+The diagram reflects the implemented local profile. Solid paths are exercised by named local
+fixtures; dashed paths are scoped or unverified. Agent and configured upstream processes are not
+trusted to make authorization decisions.
 
-```bash
-uv run --locked grantfence mcp-proxy --config ./proxy.toml \
-  --agent-token-file ./.grantfence/agent.token
-```
+![GrantFence architecture: agent and MCP proxy route selected calls through the Broker, security kernel, and SQLite; cooperative sinks return evidence; optional isolation and model-provider paths are marked scoped or unverified](docs/assets/architecture.svg)
 
-After confirming the allowed call works, revoke its returned grant ID from the operator terminal.
-The next request for that grant should be denied before a new queue reservation; an unrelated
-grant should remain usable.
+The Broker owns authorization, reservation, revocation, and the supported local transactional
+commit. The MCP Proxy and framework adapters route requests; they do not grant authority. An
+optional Model Gateway exists for a bounded runtime profile, but actual isolated LLM execution is
+**BLOCKED**. See [Architecture](docs/architecture.md) for trust boundaries and [Runtime
+Isolation](docs/runtime-isolation.md) for tested profiles.
 
-```bash
-uv run --locked grantfence revoke --state-dir ./.grantfence --grant GRANT_ID --json
-uv run --locked grantfence status --state-dir ./.grantfence --json
-uv run --locked grantfence verify --state-dir ./.grantfence
-```
+## Integration status
 
-For immutable evidence export and offline integrity checking, use
-`uv run --locked grantfence receipt --help` and `uv run --locked grantfence receipt verify-file --help`.
-The [Connect and Doctor guide](docs/connect-doctor.md) documents fixture-only Codex, Claude Code,
-and Cursor configuration planning. **Real user client settings are not read or changed by these
-examples**, and actual Codex/Claude Code/Cursor Tool Calls remain unverified.
-
-## Framework adapters
-
-Optional adapters connect the framework-neutral `grantfence` Python SDK to actual framework tool
-execution paths. The deterministic integration tests use local fake/scripted models; they need no
-external model API key.
-
-| Integration | Tested runtime scope | Current boundary |
+| Path | Evidence | Boundary |
 |---|---|---|
-| MCP | Official SDK 2.2.0 Client, stdio proxy, Broker, local upstream and independent fixture sink | Dispatch-time enforcement; a prior dispatch can still produce a late effect |
-| LangChain | 1.6.0 `create_agent` and middleware; selected MCP bridge path | Selected tool paths only; not every tool, hosted execution or direct code/network access |
-| LangGraph | 1.3.2 `StateGraph`, `ToolNode`, selected checkpoint/resume and replay paths | Local profile only; arbitrary checkpoint backends are not certified |
-| OpenAI Agents SDK | 0.27.0 `Runner`, `FunctionTool`, offline `ScriptedModel` | Selected local function tools; hosted tools and native handoffs excluded |
+| Core SDK / local Broker | Source regression and installed-Wheel smoke | Local Broker and explicitly mediated operations only |
+| MCP | Official SDK 2.2.0 Client, stdio Proxy, Broker, local fixture upstream and independent sink | Generic already-dispatched effects may finish; closure can remain `UNKNOWN` |
+| LangChain | Offline `create_agent` and selected middleware/tool paths; optional install profile | Not every tool, hosted execution, direct shell or direct network path |
+| LangGraph | Offline `StateGraph`/`ToolNode` selected checkpoint, resume and replay paths | Arbitrary checkpoint backends and remote execution not qualified |
+| OpenAI Agents SDK | Offline `Runner`, `FunctionTool`, and scripted model paths | Hosted tools and untested handoff paths excluded; actual isolated LLM validation `BLOCKED` |
+| Codex / Claude Code / Cursor | Fixture configuration planning only | Real client Tool Calls `NOT_RUN` for this a2 candidate |
+| Linux runtime | Prior scoped Debian 13.8 ARM64 qualification | Exact 0.0.1a2 Debian qualification `NOT_RUN`; do not transfer earlier artifact results |
 
-See [Framework Quick Starts](docs/framework-quickstarts.md) for wiring and exact test commands, and
-[Compatibility](docs/compatibility.md) for tested versions and NOT_TESTED states.
+These are distinct evidence levels: a clean dependency install is not an end-to-end framework
+qualification, and an offline scripted model is not a live LLM run. Full details and exact versions
+are in the [compatibility matrix](docs/compatibility.md).
 
-## How the control path works
+## Security boundary
 
-```mermaid
-flowchart LR
-    O[Operator] -->|scoped grant / revoke| B[Broker + Security Kernel]
-    A[Existing Agent] -->|registered tool request| P[MCP Proxy or Framework Adapter]
-    P -->|authenticated request| B
-    B -->|SQLite authority + reservation| DB[(SQLite)]
-    B -->|dispatch after revalidation| U[Trusted MCP Upstream]
-    U --> S[External Effect Sink]
-    S -. independent terminal evidence .-> C[Closure Verifier]
-    C -->|insufficient proof| Q[UNKNOWN]
-```
+| Question | What the tested profile establishes | What it does not establish |
+|---|---|---|
+| **Authority state** | Broker checks registered scope and lineage when protected work is admitted; revocation blocks later reservations in that lineage | Control of unregistered tools or calls that bypass the Broker |
+| **Runtime isolation** | Only the named experimental platform profiles and tested restrictions | A general OS sandbox, VM escape resistance, resource-exhaustion limits, or protection from arbitrary same-UID code |
+| **Historical closure** | Evidence for a specific receipt revision and registered sink contract | Undoing prior effects or proving arbitrary remote work stopped |
+| **Current enforcement** | A bounded, time-stamped observation from a registered cooperative sink | Continuous monitoring or proof about unrelated systems |
 
-The adapter does not grant authority. The Broker revalidates it. SQLite serializes local grant state,
-admission, revocation, and the supported local transactional effect. An external sink is outside that
-transaction unless it implements a separately tested fencing/evidence contract.
+Timeout, cancellation requests, ordinary MCP responses, process exit, absence of a finite-test
+observation, and a valid local receipt hash are not terminal-effect evidence. Direct shell/Python,
+network paths, hosted tools, compromised upstreams, and arbitrary framework paths are outside the
+enforcement boundary. Review the [threat model](docs/threat-model.md) and [security
+guarantees](docs/security-guarantees.md) before evaluating the project.
 
-## What GrantFence does and does not control
+## Recorded evaluation
 
-**Verified in the named local profiles:** least-privilege grants and delegation, descendant
-revocation, denial of new reservations after cutoff, selected framework/MCP call paths, local
-transactional commit ordering, immutable receipt integrity checks, and independent Grant survival.
+The following results are preserved from the final local candidate qualification. They are not
+third-party certification:
 
-**Not established:** arbitrary same-user process isolation, shell/Python/direct network paths,
-unregistered or hosted tools, all possible framework middleware paths, remote distributed fencing,
-rollback, or universal/exactly-once external effects. Timeout, cancellation acknowledgment, an
-ordinary MCP result, process exit, no observed effect in a finite test, and a valid receipt hash do
-not prove remote work stopped. See the [Threat Model](docs/threat-model.md),
-[Security Guarantees](docs/security-guarantees.md), and [Recovery model](docs/operation-recovery.md).
+- **Python regression:** 158 passed, 8 skipped, 0 failed on the recorded macOS profile. The eight
+  skipped cases include platform-only and optional integration cases. The qualification document
+  identifies the preserved raw log and exact scope.
+- **Clean installs:** 8/8 Wheel profiles passed outside the checkout: core, MCP, LangChain,
+  LangChain+MCP, LangGraph, Agents SDK, Connect+MCP, and all supported extras.
+- **Independent closure audit:** 110 local test databases and 308 receipts; 304 historical claims
+  `PROVEN`, 4 `UNKNOWN`, and 0 detected false `CLOSED` within that corpus. Current checks found 9
+  later mismatches and 1 unverified observation. `UNKNOWN` is not counted as success.
+- **Installed product exercise:** real local Broker, Control Center, fixture clients and independent
+  cooperative sinks; two sinks verified at recovery. A deliberate later sink rollback changed the
+  current observation to `MISMATCH` without rewriting historical receipt revisions.
+- **Release identity:** Wheel and sdist hashes are listed in the [qualification record](docs/qualification.md).
 
-`CLOSED` applies only to the listed grant lineage and synchronous same-database sink. For generic
-MCP dispatches with unresolved external work, keep the closure result `UNKNOWN`.
+The exact 0.0.1a2 Debian run, actual isolated LLM run, actual Codex Tool Call, hosted CI, and external
+security review are respectively **NOT_RUN**, **BLOCKED**, **NOT_RUN**, **NOT_RUN**, and **NOT_RUN**.
+Source/IP ownership still requires owner attestation. Publication readiness remains **PARTIAL**.
 
-The GrantFence rename changes the package/import/CLI identity but does not migrate a pre-existing
-`.aegis` development database into `.grantfence`. No released upgrade path exists yet; preserve old
-state and make a separate backup before pointing a process at any existing database.
+## Research and scheduler decision
 
-## Evidence and project status
+The authority-revocation analysis found that direct subtree revocation already minimizes the
+monotone impacted-set cost under the current single-parent cascading model. A separate scheduling
+study ran 1,512 policy executions over 216 seeded scenario instances. Verification-aware scheduling
+did not show an advantage over the stronger classical baseline. The decision was **NO-GO** for a new
+scheduler; production FIFO remains unchanged. The simulation is synthetic and uncalibrated, not a
+competitive benchmark or claim of algorithmic novelty. See [methodology and raw-result
+description](docs/research/verified-containment-scheduling.md) and [ControlBench](docs/controlbench.md).
 
-The current local status is **M0/M1/M2 scoped PASS, M3 tested stdio scope PASS, M4/M5/M6 PARTIAL**.
-The renamed source passed 72 tests, an independent closure audit, and an 8-profile clean wheel
-matrix. The supported-scope summary is in [Compatibility](docs/compatibility.md); detailed
-ControlBench observations and limitations are in [ControlBench](docs/controlbench.md). The local
-maintainer review archive retains raw test databases, transcripts, and per-trial evidence outside
-the source-only repository snapshot.
-Do not combine measurements from different effect sinks or execution boundaries. B0–B3 are explicit
-minimal reference implementations, not competitor products. Read [ControlBench scope and results](docs/controlbench.md).
+## Documentation
 
-## Install, contribute, security
+- [Documentation index](docs/index.md) · [Installation and MCP quickstart](docs/install-quickstart.md)
+- [Architecture](docs/architecture.md) · [Authority and protocol](docs/protocol.md)
+- [Compatibility](docs/compatibility.md) · [Threat model](docs/threat-model.md)
+- [Cooperative sink contract](docs/contracts/remote-closure-v1.md) · [Recovery model](docs/operation-recovery.md)
+- [Research and ControlBench](docs/research/verified-containment-scheduling.md) · [Qualification details](docs/qualification.md)
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [MIT license](LICENSE)
 
-- [Install, Demo, Connect, Doctor, Revoke, Verify](docs/install-quickstart.md)
-- [Architecture](docs/architecture.md) · [Compatibility](docs/compatibility.md) · [Threat Model](docs/threat-model.md)
-- [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
-- [Third-party dependency and license notices](docs/third-party-notices.md)
+## Roadmap
 
-GrantFence is licensed under MIT; see [`LICENSE`](LICENSE). The package is not published, and
-GrantFence has not received an independent security audit. No public deployment or release is
-implied by this README.
+The internal feature phase is frozen. Next steps are independent developer reproduction, concrete
+integration feedback, source/IP ownership review, external security review, and exact a2 Linux
+qualification if that platform is required. Future code changes should answer a reproducible user
+problem.
+
+## License and provenance
+
+The repository contains an MIT license and dependency notices. The project owner selected MIT, but
+redistribution rights for all source, documentation, and assets remain subject to the owner's
+source/IP attestation. No PyPI package has been published. See [third-party notices](THIRD-PARTY-NOTICES.md).

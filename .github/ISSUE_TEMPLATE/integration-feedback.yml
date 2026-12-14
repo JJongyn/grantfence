@@ -1,0 +1,39 @@
+name: Integration feedback
+description: Share results from a local fixture integration or developer evaluation.
+title: "[Integration]: "
+labels: [integration-feedback, triage]
+body:
+  - type: markdown
+    attributes:
+      value: "Use deterministic/local fixtures only. Do not include credentials, customer data, or sensitive vulnerability details."
+  - type: input
+    id: integration
+    attributes:
+      label: Framework/client and version
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, architecture, Python, and uv versions
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Exact commands and exit codes
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Expected, observed, and evidence
+      description: Distinguish fixture execution, authority revocation, prior effects, and closure evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: Confusing or blocking steps
+    validations:
+      required: false

@@ -30,6 +30,50 @@ jobs:
       - name: Lint
         run: uv run --locked ruff check .
       - name: Test
-        run: uv run --locked pytest -q
-      - name: Build
-        run: uv build
+        shell: bash
+        run: |
+          if [ "${{ matrix.os }}" = "ubuntu-24.04" ]; then
+            # Hosted Ubuntu is an ordinary test runner, not the qualified Debian/Bubblewrap VM.
+            uv run --locked pytest -q --ignore=tests/test_runtime_linux.py
+          else
+            uv run --locked pytest -q
+          fi
+      - name: Build source and wheel
+        run: uv build --out-dir "$RUNNER_TEMP/grantfence-dist"
+      - name: Smoke-test built wheel outside the checkout
+        shell: bash
+        run: |
+          uv venv --python "${{ matrix.python }}" "$RUNNER_TEMP/grantfence-wheel-test"
+          uv pip install --python "$RUNNER_TEMP/grantfence-wheel-test/bin/python" \
+            "$RUNNER_TEMP"/grantfence-dist/grantfence-*.whl
+          "$RUNNER_TEMP/grantfence-wheel-test/bin/grantfence" --help
+          "$RUNNER_TEMP/grantfence-wheel-test/bin/grantfence" demo --json
+      - name: Smoke-test built sdist outside the checkout
+        shell: bash
+        run: |
+          uv venv --python "${{ matrix.python }}" "$RUNNER_TEMP/grantfence-sdist-test"
+          uv pip install --python "$RUNNER_TEMP/grantfence-sdist-test/bin/python" \
+            "$RUNNER_TEMP"/grantfence-dist/grantfence-*.tar.gz
+          "$RUNNER_TEMP/grantfence-sdist-test/bin/grantfence" --help
+          "$RUNNER_TEMP/grantfence-sdist-test/bin/grantfence" demo --json
+
+  frontend:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build

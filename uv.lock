@@ -228,7 +228,7 @@ wheels = [
 
 [[package]]
 name = "grantfence"
-version = "0.0.1a0"
+version = "0.0.1a2"
 source = { editable = "." }
 
 [package.optional-dependencies]

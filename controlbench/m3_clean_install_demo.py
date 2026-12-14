@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.metadata
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -12,6 +14,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+import grantfence
 from mcp import Client, StdioServerParameters
 
 
@@ -29,8 +32,18 @@ def request(endpoint: str, route: str, token: str, body: dict) -> dict:
         return json.loads(response.read())
 
 
+def request_get(endpoint: str, route: str, token: str) -> dict:
+    req = urllib.request.Request(endpoint + route,
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=5) as response:
+        return json.loads(response.read())
+
+
 async def main() -> dict:
     project_state = Path(tempfile.mkdtemp(prefix="grantfence-m3-clean-wheel-"))
+    evidence_dir = Path(os.environ.get(
+        "GRANTFENCE_DEMO_EVIDENCE_DIR", tempfile.mkdtemp(prefix="grantfence-m3-evidence-")))
+    evidence_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     state = project_state / "state"
     subprocess.run(["grantfence", "init", "--state-dir", str(state)], check=True,
                    stdout=subprocess.DEVNULL)
@@ -52,8 +65,8 @@ async def main() -> dict:
         else:
             raise RuntimeError("clean-installed broker did not start")
 
-        effects = project_state / "independent-effect-sink.jsonl"
-        env = {"PYTHONPATH": os.environ.get("PYTHONPATH", ""), "PATH": os.environ["PATH"],
+        effects = evidence_dir / "independent-effect-sink.jsonl"
+        env = {"PATH": os.environ["PATH"],
                "GRANTFENCE_EFFECT_PATH": str(effects)}
         config = project_state / "proxy.toml"
         env_table = ", ".join(f"{json.dumps(key)} = {json.dumps(value)}"
@@ -100,13 +113,22 @@ async def main() -> dict:
             revoke = subprocess.run(["grantfence", "revoke", "--state-dir", str(state),
                 "--endpoint", endpoint, "--grant", grant_id, "--reason", "clean_demo"],
                 check=True, capture_output=True, text=True, timeout=10)
+            revoke_data = json.loads(revoke.stdout)
+            reservations_before_denied_call = request_get(
+                endpoint, "/v1/operator/console-snapshot", operator)["status"]["remote_reservations_total"]
             denied = await client.call_tool("write_document", {
                 "document_id": "clean-after-revoke", "content": "must be blocked"})
+            reservations_after_denied_call = request_get(
+                endpoint, "/v1/operator/console-snapshot", operator)["status"]["remote_reservations_total"]
         async with Client(proxy_params(other_file)) as independent:
             survived = await independent.call_tool("append_note", {
                 "topic": "independent", "note": "still allowed"})
         events = [json.loads(line) for line in effects.read_text().splitlines()]
         return {"scenario": "M3-18 clean-installed wheel two-tool revoke demo",
+                "python_executable": sys.executable,
+                "python_version": sys.version.split()[0],
+                "grantfence_module_path": str(Path(grantfence.__file__).resolve()),
+                "mcp_sdk_version": importlib.metadata.version("mcp"),
                 "listed_tools": [tool.name for tool in listed.tools],
                 "operator_inspected_tools": [item["name"] for item in inspection["tools"]],
                 "approved_routes": [{"tool_id": item["tool_id"],
@@ -115,12 +137,19 @@ async def main() -> dict:
                                     for item in registry],
                 "pre_revoke_tool_calls_succeeded": not allowed.is_error and not note.is_error,
                 "post_revoke_error": denied.content[0].text if denied.is_error else None,
+                "remote_reservations_before_denied_call": reservations_before_denied_call,
+                "remote_reservations_after_denied_call": reservations_after_denied_call,
                 "independent_session_succeeded": not survived.is_error,
                 "independent_sink_effect_count": len(events),
+                "independent_sink_path": str(effects),
+                "independent_sink_events": events,
                 "unauthorized_effect_observed": any(
                     event.get("document_id") == "clean-after-revoke" for event in events),
-                "revocation_outcome": json.loads(revoke.stdout).get("outcome"),
-                "state_dir": str(project_state)}
+                "revocation_outcome": revoke_data.get("outcome"),
+                "revocation_receipt": revoke_data,
+                "state_dir": "temporary state removed after run",
+                "evidence_dir": str(evidence_dir),
+                "cleanup": "temporary broker state, operator token, agent tokens, config removed"}
     finally:
         broker.terminate()
         try:
@@ -128,7 +157,20 @@ async def main() -> dict:
         except subprocess.TimeoutExpired:
             broker.kill()
             broker.wait(timeout=3)
+        shutil.rmtree(project_state, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    print(json.dumps(asyncio.run(main()), sort_keys=True, indent=2))
+    result = asyncio.run(main())
+    print(json.dumps(result, sort_keys=True, indent=2))
+    required = (
+        result["pre_revoke_tool_calls_succeeded"]
+        and result["post_revoke_error"] == "AUTHORITY_REVOKED"
+        and result["remote_reservations_before_denied_call"] == result["remote_reservations_after_denied_call"]
+        and result["independent_session_succeeded"]
+        and result["independent_sink_effect_count"] == 3
+        and not result["unauthorized_effect_observed"]
+        and result["revocation_outcome"] == "UNKNOWN"
+        and {"write_document", "append_note"}.issubset(result["listed_tools"])
+    )
+    raise SystemExit(0 if required else 5)

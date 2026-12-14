@@ -32,6 +32,10 @@ class IdempotencyConflict(GrantFenceError):
     code = "IDEMPOTENCY_CONFLICT"
 
 
+class StaleSnapshot(GrantFenceError):
+    code = "STALE_SNAPSHOT"
+
+
 class NotFound(GrantFenceError):
     code = "NOT_FOUND"
 

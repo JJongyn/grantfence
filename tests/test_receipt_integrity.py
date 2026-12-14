@@ -72,7 +72,7 @@ def test_independent_anchor_detects_event_chain_truncation(env):
 
 def test_v2_event_rows_are_backfilled_on_schema_upgrade(env):
     store, operator = env["store"], env["operator"]
-    store.enroll_agent(operator, "pre-migration-event")
+    principal = store.enroll_agent(operator, "pre-migration-event")
     db = sqlite3.connect(store.path)
     try:
         for trigger in ("events_no_update", "events_no_delete", "receipts_no_update", "receipts_no_delete"):
@@ -84,5 +84,12 @@ def test_v2_event_rows_are_backfilled_on_schema_upgrade(env):
     finally:
         db.close()
     migrated = type(store)(store.path, operator)
-    assert migrated.ready()["database_schema_version"] == 6
+    assert migrated.ready()["database_schema_version"] == 10
     assert migrated.verify_event_chain(operator)["valid"] is True
+    db = migrated._connect()
+    try:
+        profile = db.execute("SELECT display_name FROM principal_profiles WHERE principal_id=?",
+                              (principal,)).fetchone()
+        assert profile[0] == "pre-migration-event"
+    finally:
+        db.close()

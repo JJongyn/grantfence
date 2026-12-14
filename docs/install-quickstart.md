@@ -2,8 +2,9 @@
 
 ## Install from a source checkout
 
-There is no published GrantFence package yet. The project/distribution identity and license are awaiting
-owner decisions. From a checkout with `uv` installed:
+There is no published GrantFence package yet. The owner selected MIT for the local source, but
+contributor provenance and release approval remain separate checks. From a checkout with `uv`
+installed:
 
 ```sh
 uv python install 3.12.14
@@ -27,6 +28,18 @@ and checks a synchronous local sink plus a delayed mock remote effect. Expected 
 `root_denied_after_revoke: true`, `independent_grant_allowed_after_revoke: true`, local receipt
 `CLOSED` within the demo sink's scope, and remote receipt `UNKNOWN`. No external tool is called.
 
+To run the separate official MCP SDK Client + installed-wheel demo with an independent effect sink:
+
+```sh
+examples/installed-mcp-demo.sh
+```
+
+This builds and installs a wheel outside the checkout, uses two harmless stdio tools, confirms
+pre-revoke success, post-revoke denial, and independent-grant survival, and stores the JSON
+transcript plus the sink's JSONL rows in a new evidence directory. It deletes temporary Broker
+state and generated token files. The MCP fixture receipt is `UNKNOWN` where upstream closure is not
+independently proven. The command refuses to overwrite an existing evidence directory.
+
 For readable diagnostics and an explicit isolated fixture run:
 
 ```sh
@@ -36,6 +49,21 @@ uv run --locked grantfence doctor --test
 
 The first command is read-only. `--test` runs the built-in synthetic demo in temporary state and
 does not use a supplied Broker or invoke user tools.
+
+## Read-only local console
+
+Start the Console while the separately launched Broker is available:
+
+```sh
+uv run --locked grantfence console --state-dir ./.grantfence --endpoint http://127.0.0.1:8765
+```
+
+Open the printed URL and enter the one-time code from that terminal. The page shows live Broker
+health by successful refresh, grant lineage, registered routes/revisions, recent operation and
+event metadata, receipts, and unresolved queue obligations. It omits credentials and operation
+payloads. The console is read-only; use the authenticated CLI to revoke. Sessions expire after five
+minutes. Loopback and same-origin checks reduce browser exposure but do not isolate against hostile
+code running as the same user.
 
 ## Connect a trusted MCP stdio server
 
@@ -84,7 +112,13 @@ next call is denied and inspect Broker state:
 uv run --locked grantfence revoke --state-dir ./.grantfence --grant GRANT_ID --json
 uv run --locked grantfence status --state-dir ./.grantfence --json
 uv run --locked grantfence verify --state-dir ./.grantfence
+uv run --locked grantfence sink verify --state-dir ./.grantfence --revocation REVOCATION_ID
 ```
+
+`grantfence sink verify` performs a fresh challenge against the registered cooperative reference
+sinks and stores current enforcement status separately from receipt history. `VERIFIED` expires
+after 60 seconds; unreachable sinks are `UNKNOWN`, and observable mismatches are retained as
+`MISMATCH` or `QUARANTINED`. This check is point-in-time evidence, not continuous monitoring.
 
 Revocation blocks new reservations. A dispatch already accepted upstream can still create a late
 effect; ordinary MCP results, cancellation, timeout, process exit, or an observed effect do not

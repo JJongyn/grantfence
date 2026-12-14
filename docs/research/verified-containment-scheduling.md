@@ -1,0 +1,89 @@
+# Verified Containment Scheduling: Research Feasibility
+
+Date: 2026-12-13. This report distinguishes recorded implementation facts, synthetic simulations, and independently observed local fixture behavior. It makes no production workload or algorithm novelty claim.
+
+## First-stage benchmark correction
+
+The original raw results remain in ignored local release evidence and are not included in the public source tree. The committed research scripts and the denominators reported below describe how to reproduce the simulation; generated raw records are required to independently verify the original run.
+
+The fixture interruption cost is `sum(interruption_i + 3 * jobs_i)` over impacted grants. For each of the 16 grants, the generator selects an interruption proxy from 1 through 12 and a jobs proxy from 0 through 3. This is a weighted synthetic cost, in unitless points: each grant can contribute up to `12 + 3*3 = 21`, so 16 grants can total 336. It is not elapsed time, money, or empirically calibrated utility.
+
+There are 30 generated instances. All three containment planners marked 26 instances feasible; the remaining four are evidence-incomplete and the verification-aware planner abstains. They are evidence abstentions, not instances where mathematical target coverage is impossible. Cost and independent-grant survival aggregates in the original summary use only the 26 feasible rows. Unknown closure and “no CLOSED claims emitted” cover all 30.
+
+Per instance, exact and subtree cost match in 30/30 and the impacted-grant closure matches in 30/30. The selected action IDs match in only 16/30. The objective charges the impacted closure, not the number of selected actions. Thus different redundant action sets can have the same actual cascade and objective. The data does not support a claim that the selected action sets are always identical.
+
+## Revocation optimality under current semantics
+
+The persisted authority lineage is a rooted forest: each delegated grant has one `parent_id`. `AuthorityStore.revoke()` increments the target epoch and transitions that target and every active descendant in the same transaction. It does not offer alternate parent paths or selective descendant exclusions.
+
+Let `D(x)` be the node and all descendants of `x` in this forest, and let `S` be mandatory incident seeds. Selecting action set `A` is feasible only if every `s ∈ S` is covered by some selected ancestor `a ∈ A`. In a tree, `D(s) ⊆ D(a)` whenever `a` is an ancestor of `s`. Therefore:
+
+`D(S) = ⋃(s∈S) D(s) ⊆ ⋃(a∈A) D(a)`.
+
+Directly revoking the seed set `S` attains exactly `D(S)`. For every nondecreasing cost function of the impacted set, this is a minimum feasible impacted set. If every additional impacted grant has strictly positive marginal cost, it is the unique minimum impacted set. Action identity can still tie when redundant actions have no additional penalty. The existing exact oracle’s count-of-impacted-active-grants objective exhibits this tie, as the 30-instance comparison demonstrates.
+
+This proof depends on the current single-parent cascading semantics and a monotone impact cost. It does not assert optimality for a different authorization model, non-monotone objective, or non-cascading kernel. The existing read-only planner remains useful for explaining the blast radius and abstaining on incomplete lineage; no new revocation optimizer is warranted by these results.
+
+## Scheduling problem and observability
+
+The kernel’s authority cutoff is immediate and independent of any external delivery optimization. After cutoff, the research simulator models a fixed set of cooperative sink obligations. Each has grant and sink IDs, an operator-provided synthetic risk weight, processing-time estimate, actual fixture processing time, terminal-evidence delay/availability, retry eligibility, and optionally evidence freshness and drift.
+
+For horizon `H`, risk-weighted unresolved exposure is:
+
+`∫[0,H] Σ_j risk_j * 1[current verified closure for j is absent] dt`.
+
+Evidence arrival is not the exact physical safe time. The simulator reports separately physical fixture fence response, authenticated-evidence completion, and current verified closure. Historical receipt validity, current verification, and sink-side physical enforcement are distinct states. Missing, unavailable, stale, or contradictory evidence does not become CLOSED. The model reports false-CLOSED as zero only because it emits no CLOSED claim without modeled evidence; that is a simulator invariant check, not a production false-closure rate.
+
+The local Broker currently uses four global delivery slots, one logical lease per sink, and per-sink oldest-pending ordering. Lease expiry can release a logical slot while a delayed network request is still physically active; the database cannot guarantee a physical concurrency bound across that expired request. Sink idempotency and the returned lease token protect state updates, but duplicate deliveries remain possible. Retry delay is exponential from 0.5s to 8s; ordinary automatic attempts are capped while operator force-retry remains possible. Delivery runs outside SQLite transactions. Current-fence challenges are separate from the outbox, use fresh nonces and a 60-second freshness limit. An acknowledgement is authenticated historical evidence; it is not a proof of the precise moment a remote resource became safe.
+
+The simulator uses a logical concurrency bound and one active request per sink. Its outage windows are shared at sink level and prevent new dispatch starts to that sink during the configured interval; they do not cancel in-flight requests. It treats retry after lost ACK as a possible duplicate dispatch and relies on fixture idempotent fence semantics to avoid duplicate effects. It does not claim that real post-lease-expiry network concurrency is bounded. Its alternate policies are experimental only and are not wired into Broker delivery.
+
+## Policies and exact oracle
+
+The CPU-only discrete-event model is `controlbench/verified_scheduling_sim.py`; it supports seeded uniform, heavy-tail, and bimodal synthetic scenarios, sink outages, ACK loss, estimate error, missing evidence, retry/backoff, evidence freshness, post-closure drift, and non-cooperative work. It reports physical fence application, authenticated terminal evidence, and current verification as separate stages. Compared policies are modeled GrantFence FIFO, FIFO, estimated SPT, highest risk, risk/estimated-time, round-robin, and a conservative verification-aware score that uses only configured mean stage estimates and current job metadata. A 30-second priority wait bound switches aging policies to oldest eligible work. All methods obey the same per-sink and logical global worker limits. There is no forecast of future outage, failure, or actual duration in an online policy.
+
+For deterministic scenarios of at most eight obligations without outages or ACK loss, an exhaustive permutation oracle minimizes the sum of risk-weighted authenticated-closure completion times under the same logical worker and per-sink constraints. It is explicitly clairvoyant and is not a deployable policy. It does not solve the full stochastic, retrying scheduling problem.
+
+## Prior art and novelty boundary
+
+- Smith’s 1956 rule orders single-machine jobs by decreasing `risk / processing-time` to minimize total weighted completion time. This is a classical special case, not a GrantFence contribution. [Smith, *Various optimizers for single-stage production*](https://onlinelibrary.wiley.com/doi/10.1002/nav.3800030106).
+- On identical parallel machines, minimizing total weighted completion time is NP-hard; precedence constraints and release dates make the model richer. Small exact oracles are useful for validation, not a general deployable solution. [Skutella & Woeginger](https://page.math.tu-berlin.de/~skutella/skutella-woeginger-mor-2000.pdf), [Li et al., precedence/release-date approximation](https://www.sciencedirect.com/science/article/pii/S0167637718301299).
+- Processing-time uncertainty, release dates, retries, and observation-dependent decisions belong to stochastic/online scheduling. A policy must be nonanticipative: actual future failures and durations cannot be used at decision time. This experiment does not establish a new approximation or competitive guarantee.
+- Retry with exponential backoff and idempotency is established engineering practice. [AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html).
+- A fencing token/sequence number is useful only when the protected resource checks it. Chubby’s sequencer illustrates resource-enforced stale-client rejection; this is not equivalent to a broker-side lease alone. [Chubby, OSDI 2006](https://www.usenix.org/legacy/event/osdi06/tech/full_papers/burrows/burrows_html/index.html).
+- Cancellation and a client deadline do not roll back effects that already happened; gRPC documents independent client/server call outcomes and that pre-cancellation changes are not rolled back. [gRPC core concepts](https://grpc.io/docs/what-is-grpc/core-concepts/), [cancellation](https://grpc.io/docs/guides/cancellation/).
+
+Risk-weighted delay to external enforcement combined with evidence acquisition and freshness is operationally meaningful, but no advantage over strong policies has yet been demonstrated here. There is not yet a defensible claim of a distinctive algorithm. The implementation is an exploratory simulator and a measurement framework.
+
+- Incident response guidance already recommends prioritizing by scope, likely impact, urgency, and available resources rather than simply using arrival order. This supports user-supplied risk weights as an operational input, not a new scheduling theorem. [NIST SP 800-61r3](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r3.pdf).
+- Freshness challenges and nonces are established anti-replay controls in remote attestation. They address whether a proof is fresh for a challenge; they do not prove a resource remained fenced after the response. [RFC 9711](https://www.rfc-editor.org/rfc/rfc9711.html), [RFC 9334](https://www.rfc-editor.org/rfc/rfc9334.html).
+
+## Audit semantics
+
+The original audit output and its four historical false-CLOSED classifications are preserved byte-for-byte in `independent-closure-audit-initial.json`. A later audit identified nine findings where current sink state diverged after receipt issuance. The revised auditor validates receipt-embedded signed issuance evidence independently from present sink state. A later mismatch cannot erase invalid or missing issuance evidence. Missing issuance-time proof is labeled `UNKNOWN`; authenticated but invalid issuance evidence is `INVALID`; independently authenticated receipt evidence is `PROVEN`.
+
+New receipts include a SHA-256 digest of the receipt core in the `CLOSURE_RECEIPT_CREATED` event payload. The read-only auditor checks the event chain through that event, the event-bound receipt core digest, and the receipt's own digest before trusting the embedded issuance evidence. Legacy receipts without the event-bound digest are `UNKNOWN` for this audit dimension. A mismatch detects an ordinary post-issue receipt edit and returns historical `UNKNOWN`, not false `CLOSED`. The event chain is local and unanchored in this audit; a full same-UID rewrite of the entire chain and receipt remains outside the claim. Current sink mismatch/unavailability is reported separately.
+
+The current drift findings are test-fixture changes, not production incidents. Per-receipt identities and event-sequence evidence are recorded in the current audit artifact when the preserved test databases are re-collected. No claim is made that local SQLite audit detects same-UID host tampering or arbitrary remote service behavior.
+
+## Calibration and scope
+
+Actual calibration must use one local Broker and separately persisted sink processes. It can establish local fixture timings for immediate authority denial, fence requests, independently read sink rows, signed terminal evidence, immutable receipt creation, and current challenge verification. It cannot calibrate enterprise service latencies or prove a universal safe-time bound. Alternative policies stay simulation-only; the production scheduler is unchanged.
+
+The recorded two-sink fixture used one Broker, two independent sink processes/SQLite stores, and three operations. Revocation returned in 8.91 ms in this single local run, and a post-revoke admission was denied. The first synchronization returned one delivered and one unresolved even though independent sink reads showed both fences applied; one sink had committed its fence but its ACK was intentionally lost. The affected sink retained only the one pre-cutoff effect. Retry delivered the missing ACK without duplicating that effect; current verification checked both sinks (2 verified), and the receipt was CLOSED after that verification. These are fixture observations, not latency guarantees. The exact authority cutoff was bounded by the revoke call start/return and was not independently timestamped. Raw event and sink records remain in the local ignored evidence archive.
+
+The final closure audit re-ran nine preserved test databases: 9 receipts audited, 0 false CLOSED, and all 9 had current sink drift after issuance. The audit distinguishes issuance-time proof from later sink state. Receipt core digests bound into the local event chain detect ordinary post-issuance edits. `LOCAL_CHAIN_MATCH` means local self-consistency only; this run has no separately retained external anchor and cannot detect a same-UID rewrite of the whole local chain. The result is therefore a local regression/audit result, not independent third-party attestation. Raw output and per-case classifications are preserved in `independent-closure-audit-final-time.json` and `audit-case-classification-final.json`.
+
+## Final synthetic scheduling experiment and decision
+
+The raw denominator reconciliation was generated by `controlbench/reconcile_scheduling_denominators.py`, which checks scenario JSONL, policy-run JSON, and CSV counts and hashes. The primary workload axes form 72 cells: 3 sizes × 3 duration distributions × 8 sink/worker pairs. Seeds 1000, 1001, and 1002 each populate every primary cell, yielding 216 paired scenario instances. Seed-specific outage, ACK-loss, evidence-missing, estimate-error, and freshness settings and generated jobs/outage windows make the full scenario records distinct; the raw JSONL contains 216 records. Seven policies run on each exact scenario instance, giving 1,512 rows in both JSON and CSV. The aggregate analysis pairs 216 scenario instances for each contender-versus-GrantFence-FIFO comparison. The stratified output has 432 summaries: 6 non-baseline policies × 72 primary cells, each with three paired seed observations. These counts are not interchangeable. The experiment completed in 201.55 seconds with peak process RSS about 51.84 MiB on this machine. The generated JSON, CSV, scenario JSONL, exact-oracle output, analysis, and summary are preserved only in the local evidence archive; v2/v3 were superseded.
+
+Against modeled GrantFence FIFO, risk/estimated-time lowered mean risk-weighted unresolved exposure by 52,644.66 synthetic points and median paired exposure by 8,789.09 points (median relative change −7.24%); it was better in 169, equal in 45, and worse in 2 of 216 paired profiles. This is an exploratory synthetic comparison, not a confidence claim about real workload. Verification-aware scheduling did not outperform risk/estimated-time: mean paired delta was +928.68 points (worse), median 0, with 50 wins, 87 ties, and 79 losses. The small clairvoyant exact oracle (nine scenarios, eight jobs, exhaustive permutations) showed mean relative gaps of 0.107% for risk/estimated-time and 0.195% for verification-aware; these small cases do not establish a general guarantee.
+
+At the finite 120-second horizon, many low-risk jobs were not dispatched before the horizon. Across the 216 paired scenario instances, risk/estimated-time left 11,933 of 15,984 low-risk-quintile jobs undispatched by the horizon (74.66%; mean first-dispatch wait among the jobs that did start was 34.34 seconds). This is a throughput/horizon tradeoff, not proof of permanent starvation. A separate no-failure finite batch of 1,000 obligations with a 10,000-second horizon completed all 1,000 under FIFO, risk/estimated-time, and verification-aware. Maximum first-dispatch wait in that check was 2,039.49 seconds. It establishes progress only for that finite, failure-free modeled batch; no continuous-arrival or outage liveness guarantee is shown. The complete check is `finite-progress-1000.json`.
+
+**Decision: no-go for a distinctive verification-aware scheduling algorithm and no production scheduler change.** Classical risk/estimated-time is a useful synthetic baseline and appears to reduce modeled exposure versus FIFO under these inputs, but it is neither novel nor calibrated. Verification-aware scoring has no demonstrated advantage over that classical baseline. The appropriate next research step is workload calibration and fairness/liveness analysis only if representative, non-sensitive workload data becomes available; until then retain production FIFO and treat this as an exploratory feasibility result.
+
+## Decision rule
+
+Continue algorithm research only if paired identical-seed experiments show a practically meaningful improvement in weighted unresolved exposure across workload families, with confidence intervals, no starvation, and conservative closure, and if local Broker/sink observations are consistent with the modeled stages. Otherwise retain the existing FIFO delivery architecture and use the analysis as systems engineering. No production schedule change is justified by a synthetic win alone.

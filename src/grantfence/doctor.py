@@ -10,6 +10,7 @@ from typing import Any
 from grantfence import __version__
 from grantfence.cli import _request
 from grantfence.mcp_config import load_config
+from grantfence.store import SCHEMA_VERSION
 
 ALLOWED_STATUS = {"PASS", "FAIL", "UNKNOWN", "UNSUPPORTED", "NOT_TESTED"}
 
@@ -68,9 +69,9 @@ def diagnose(*, config_path: Path | None, state_dir: Path | None,
                     "journal_mode": ready.get("sqlite_journal_mode")}))
             schema_version = ready.get("database_schema_version")
             diagnostics.append(_diagnostic("D011_DATABASE_SCHEMA",
-                "PASS" if schema_version == 6 else "FAIL", "observed",
+                "PASS" if schema_version == SCHEMA_VERSION else "FAIL", "observed",
                 "Broker schema version was checked through the read-only readiness endpoint.",
-                {"schema_version": schema_version, "expected": 6}))
+                {"schema_version": schema_version, "expected": SCHEMA_VERSION}))
         except Exception as exc:
             diagnostics.append(_diagnostic("D002_BROKER", "UNKNOWN", "observed",
                 f"Broker readiness or local operator credential could not be checked ({type(exc).__name__})."))

@@ -23,3 +23,19 @@ synthetic local revoke/effect demo in an automatically cleaned temporary state; 
 provided Broker or user tools. The report includes the observed Broker schema version, agent-visible
 route IDs/revisions and profile parse status when available. `UNKNOWN`, `UNSUPPORTED`, and
 `NOT_TESTED` are meaningful results; Doctor does not claim that external effects are closed. Direct shell, Python, hosted tools, and unrelated network paths are outside its check.
+
+## Codex CLI smoke status
+
+The installed Codex CLI `0.175.0` was tested with disposable `HOME`, `CODEX_HOME`, and
+`XDG_CONFIG_HOME` directories under the maintainer's local evidence folder. Its own
+`codex mcp add` and `codex mcp list --json` commands registered and listed one stdio fixture.
+This is configuration smoke only: no provider/model call, Codex MCP server launch, or actual
+Codex-generated Tool Call was run. The normal user Codex configuration and credentials were not
+read or changed. Claude Code and Cursor real-client behavior remains NOT_TESTED.
+
+For an actual Codex Tool Call, first approve the specific authentication/model route and any data
+transmission or potential cost. Use a fresh disposable Codex home and harmless local fixture only;
+never copy user credentials into that profile. Verify the fixture sink and Broker reservation count
+around revoke, keep an independent grant active, and preserve `UNKNOWN` for an upstream operation
+without terminal fencing evidence. Do not treat a model declining to call a tool as a successful
+authorization denial.
