@@ -15,25 +15,78 @@
 
 </div>
 
-> **실험용 로컬 알파입니다. 외부 보안 감사를 받지 않았고, 운영 환경에 인증된 보안 제품이
-> 아닙니다.** 검증 결과는 명시된 로컬 fixture 경로에 한정됩니다. 임의의 외부 작업이
-> 중단됐다는 증거로 사용할 수 없습니다.
+> **실험용 로컬 알파입니다. 외부 보안 감사를 받지 않았고 운영 환경에 인증된 보안 제품이
+> 아닙니다.** 아래 증거는 명시된 로컬 fixture 경로에 한정됩니다. 임의의 외부 작업이
+> 중단됐다는 것을 증명하는 범용 Sandbox가 아닙니다.
 
 AI Agent는 권한을 위임하고 도구를 호출해 외부 작업을 시작할 수 있습니다. Agent 프로세스를
-종료해도 이미 위임된 권한이나 외부로 전달된 작업이 자동으로 사라지지는 않습니다.
-GrantFence는 선택한 도구 호출에 별도의 운영자 제어 경계를 둡니다. 독립 Broker가 범위가
-정해진 Grant를 확인하고 신규 작업을 허용하거나 거부하며, 효과에 관한 증거를 기록합니다.
-기존 Agent Framework를 대체하지 않으며 특정 LLM 제공자에 의존하지 않습니다.
+종료해도 위임된 권한이 회수되지는 않을 수 있고, 이미 외부로 전달된 작업의 결과도 알 수 없습니다.
+GrantFence는 선택한 도구 경로에 운영자가 관리하는 Broker를 둡니다. Broker가 범위가 정해진 권한을
+확인하고 보호 작업을 허용하거나 거부하며 효과 관측 증거를 기록합니다. 기존 Agent Framework를
+대체하지 않고 특정 LLM 제공자에도 의존하지 않습니다.
 
-**권한 회수는 회수된 계보에서 새로운 보호 작업의 예약을 차단합니다.** 이미 완료된 효과를
-되돌리거나, 외부 시스템에 전달된 작업을 자동 취소하지는 않습니다. 과거 Receipt의 유효성과
-현재 Enforcement도 서로 다른 관측입니다. 신뢰할 수 있는 종료 증거가 없으면 외부 결과는
-`UNKNOWN`으로 남습니다.
+**권한 회수는 해당 Grant 계보에서 새로운 보호 작업의 예약을 차단합니다.** 이미 완료된 효과를
+되돌리거나 외부 시스템에 전달된 작업을 자동 취소하지 않습니다. 과거 Receipt의 유효성과 현재
+Enforcement는 서로 다른 관측입니다. 신뢰할 수 있는 종료 증거가 없으면 외부 결과는 `UNKNOWN`으로
+남습니다.
 
-## 먼저 실행하기
+## Before / After
 
-API 키, 모델 다운로드, Docker, 외부 서비스 없이 로컬 데모를 실행할 수 있습니다. Python
-3.12와 `uv`가 필요합니다. GrantFence는 현재 PyPI에 공개되지 않았습니다. 검토된 소스 checkout에서:
+아래 비교는 선택한 도구 경로가 GrantFence를 우회하는 경우와 Broker를 통과하는 경우를 설명합니다.
+모든 Agent 환경이 똑같이 동작한다고 주장하는 것은 아닙니다.
+
+| 선택한 경로에서 GrantFence를 사용하지 않을 때 | GrantFence를 통과할 때 |
+|---|---|
+| 등록된 Grant와 범위를 확인하는 GrantFence Broker가 해당 호출을 검사하지 않습니다. | Broker가 보호 작업을 허용하기 전에 등록된 권한을 확인합니다. |
+| Agent 프로세스를 종료했다는 사실만으로 위임된 권한이 회수됐다고 할 수 없습니다. | 운영자가 Grant 계보를 회수하면 검증된 범위에서 이후 예약이 거부됩니다. |
+| 외부로 이미 전달된 작업은 완료될 수 있고, GrantFence에는 결과 증거가 없을 수 있습니다. | 지원되는 증거를 별도로 기록합니다. 협력 Sink는 명시된 계약 범위에서만 종료를 증명하며, 그 외에는 `UNKNOWN`입니다. |
+| 독립 Agent가 계속 동작하는지는 그 Agent의 권한과 실행 경로에 달려 있습니다. | 독립 Grant를 가진 fixture Agent B는 Agent A 회수 이후에도 실행을 계속했습니다. |
+
+마지막 결과는 결정론적 fixture 클라이언트에서 나온 것으로 실제 LLM Agent 결과가 아닙니다. 범위와
+증거는 [검증 기록](docs/qualification.md)을 참고하세요.
+
+## 90초 fixture 데모
+
+[90초 스크린샷 walkthrough 보기](docs/demo.md). 권한이 있는 두 fixture Agent의 호출부터 A 회수 및
+차단, B의 계속된 실행, Sink 관측과 Receipt 상태까지 보여줍니다. **화면 녹화 GIF나 영상이 아니라
+스크린샷 기반 walkthrough입니다.** Agent A와 B는 LLM 세션이 아닌 결정론적 fixture 클라이언트입니다.
+
+| 권한 계보 | 읽기 전용 회수 영향 미리보기 |
+|---|---|
+| ![Authority Explorer의 독립 Root Grant와 위임 Grant](docs/assets/alpha-demo-authority.png) | ![회수 대상 하위 Grant와 독립 Grant, 불확실한 작업을 표시한 미리보기](docs/assets/alpha-demo-blast-radius.png) |
+
+| 과거 Receipt와 현재 Enforcement | 등록된 협력 Sink 범위의 종료 확인 |
+|---|---|
+| ![역사적 Receipt와 이후 현재 Sink 불일치](docs/assets/alpha-demo-history-current.png) | ![등록 협력 계약 범위에서 CLOSED로 표시된 Receipt](docs/assets/alpha-demo-closed.png) |
+
+기록된 브라우저 실행에서 A의 회수 전 호출은 승인됐고, 이후 호출은 `403 / AUTHORITY_REVOKED`로
+거절됐습니다. A의 예약 수는 `2 → 2`로 유지됐고, 독립 Grant를 가진 B의 보호 효과는 성공했습니다.
+두 협력 Sink는 각 fixture 계약 범위의 증거를 제공했습니다. 별도의 일반 MCP 작업 결과는 `UNKNOWN`으로
+남았습니다. 이미지는 설치된 0.0.1a2 후보를 사용한 실제 Control Center 화면 캡처이며, UI 모형이
+아닙니다.
+
+## 아키텍처
+
+```mermaid
+flowchart LR
+    Agent[Agent 또는 Framework] --> Adapter[MCP Proxy 또는 Framework Adapter]
+    Adapter --> Broker[로컬 Broker 및 Security Kernel]
+    Operator[운영자] --> Broker
+    Broker <--> Store[(SQLite 권한 및 작업 상태)]
+    Broker --> Tool[등록된 보호 도구]
+    Tool --> Sink[Upstream 또는 Effect Sink]
+    Sink -. 지원 계약 범위의 신뢰할 수 있는 종료 증거만 .-> Broker
+```
+
+권한 판단과 회수는 Broker가 담당합니다. Adapter는 호출을 전달하지만 권한을 발급하지 않습니다.
+외부 네트워크 I/O 동안 데이터베이스 트랜잭션을 열어 두지 않습니다. 회수 전에 이미 전달된 작업은
+외부에서 완료될 수 있습니다. [상세 아키텍처](docs/architecture.md)와
+[아키텍처 다이어그램](docs/assets/architecture.svg)을 참고하세요.
+
+## 빠른 실행
+
+참조 데모에는 Python 3.12와 [`uv`](https://docs.astral.sh/uv/)가 필요합니다. API 키, 모델 다운로드,
+Docker, 외부 서비스는 필요하지 않습니다. GrantFence는 PyPI에 공개되지 않았습니다. 소스 checkout에서:
 
 ```bash
 uv python install 3.12.14
@@ -41,114 +94,86 @@ uv sync --locked --python 3.12.14 --managed-python --extra dev
 uv run --locked grantfence demo --json
 ```
 
-데모는 로컬 임시 상태에서 권한과 하위 Grant를 회수하고 차단되는지, 별도 Grant는 계속 동작하는지,
-Broker 재시작 뒤에도 회수 상태가 유지되는지 확인합니다. 지연된 mock 외부 효과는 `UNKNOWN`으로
-남습니다. 동기 SQLite Sink의 `CLOSED`는 해당 로컬 트랜잭션에만 적용됩니다. 실제 LLM이나 운영
-도구를 호출하지 않습니다.
+데모는 로컬 임시 상태에서 Root 및 위임 Grant의 회수, 독립 Grant의 계속된 실행, Broker 재시작 뒤
+회수 상태 유지를 보여줍니다. 지연된 mock 원격 효과는 `UNKNOWN`으로 남습니다. 실제 LLM이나 운영 도구는
+호출하지 않습니다. 동기 SQLite Sink의 `CLOSED`는 해당 로컬 트랜잭션에만 적용됩니다.
 
-공식 MCP Python SDK Client에서 설치된 GrantFence stdio Proxy와 Broker를 거쳐 독립 fixture Sink까지
+### 선택 사항: MCP fixture 실행
+
+공식 MCP SDK Client에서 stdio Proxy와 Broker를 거쳐 로컬 upstream fixture 및 독립 JSONL Sink까지
 실행하려면:
 
 ```bash
 DEMO_OUT="/tmp/grantfence-mcp-demo-$(date +%Y%m%d-%H%M%S)"
 examples/installed-mcp-demo.sh "$DEMO_OUT"
-# 먼저 결과 JSON과 independent-effect-sink.jsonl을 확인하세요.
+# 정리하기 전에 transcript와 독립 Sink 관측 파일을 확인하세요.
 rm -rf "$DEMO_OUT"
 ```
 
-이 스크립트는 Wheel을 새로 빌드하고 MCP 추가 의존성을 설치하므로 `uv`와 패키지 저장소 접근이
-필요합니다. 모델/API 키, 외부 MCP 서비스, 실제 Agent 설정은 사용하지 않습니다. 완료되면 별도
-증거 디렉터리에 Transcript와 독립 JSONL Sink 기록을 남깁니다. 일반 MCP 외부 작업은 신뢰할 수
-있는 종료 증거가 없으면 `UNKNOWN`입니다. 스크립트는 Broker 임시 상태와 토큰을 지우지만, 증거
-디렉터리는 확인을 위해 남깁니다. 위의 마지막 명령은 직접 지정한 해당 증거 폴더만 삭제합니다.
+MCP 추가 의존성을 설치하고 checkout에서 임시 Wheel을 빌드하므로 패키지 저장소 접근이 필요합니다.
+API 키, 모델 API, 외부 MCP 서비스 또는 사용자 MCP 설정은 사용하지 않습니다. 실행 기록에는 회수 전
+성공, 회수 후 거부, 예약 수, 독립 Grant 결과 및 Sink 관측이 들어갑니다. 신뢰할 수 있는 종료 fence
+계약이 없는 일반 upstream 작업은 `UNKNOWN`으로 남습니다. Broker 임시 상태와 토큰은 정리되며 증거
+폴더는 마지막 명령을 실행하기 전까지 보존됩니다.
 
-## 실제 fixture 화면
+## 설계 결정과 한계
 
-다음 화면은 설치된 0.0.1a2 후보를 로컬 Broker 및 cooperative Sink에 연결해 캡처한 실제 화면입니다.
-Agent A와 Agent B는 LLM이 아니라 결정론적 fixture 클라이언트입니다. 기록된 실행에서는 A의 회수 전
-호출이 승인됐고, 회수 후 호출은 `403 / AUTHORITY_REVOKED`로 거절됐으며 예약 수는 `2 → 2`로
-변하지 않았습니다. 독립 Grant를 가진 B는 이후에도 작업을 완료했습니다.
+- **권한은 Broker가 판단합니다.** Agent가 자기 ID, 등록 정보, 도구 경로 또는 운영자 권한을 입력할 수
+  없습니다. 보호 경로는 정확히 등록된 도구 ID를 사용합니다.
+- **회수는 선택적으로 적용됩니다.** Grant 계보에 따라 이후 어떤 예약이 거부되는지 결정합니다. 서로
+  독립된 Grant는 다른 Grant 회수만으로 함께 회수되지 않습니다.
+- **외부 취소를 가정하지 않습니다.** Timeout, 취소 승인 메시지, 프로세스 종료, 일반 MCP 응답 또는
+  유한한 시간 동안 효과를 보지 못한 사실은 외부 작업 중단 증거가 아닙니다. 증거가 부족하면 `UNKNOWN`을
+  유지합니다.
+- **종료 확인은 계약 범위에 한정됩니다.** 효과를 직접 소유하고 문서화된 fence를 강제하는 등록 Sink만
+  제한된 `CLOSED` 증거를 제공할 수 있습니다. 임의 원격 작업 취소나 과거 효과의 롤백을 뜻하지 않습니다.
+- **범용 Sandbox가 아닙니다.** 직접 Shell/Python/Network, Hosted Tool, 미등록 경로, 임의 Framework
+  실행, 같은 UID 악성 코드 및 자원 고갈 방어는 검증 범위 밖입니다.
+- **운영 스케줄러는 FIFO를 유지합니다.** Verification-aware 스케줄링 연구는 합성·비보정 실험에서
+  **NO-GO**였습니다. 새로운 최적화 알고리즘이나 성능 우위를 주장하지 않습니다.
 
-| 권한 계보 | 회수 영향 미리보기 |
-|---|---|
-| ![Authority Explorer의 독립 Grant와 위임 Grant 계보](docs/assets/alpha-demo-authority.png) | ![회수 대상 하위 Grant와 영향을 받지 않는 Grant, 불확실한 작업을 표시한 미리보기](docs/assets/alpha-demo-blast-radius.png) |
+평가 전에 [위협 모델](docs/threat-model.md), [보안 보장 범위](docs/security-guarantees.md),
+[협력 종료 계약](docs/contracts/remote-closure-v1.md)을 확인하세요.
 
-| 과거 Receipt와 현재 Enforcement | 등록 Sink 범위의 cooperative 종료 확인 |
-|---|---|
-| ![역사적 Receipt와 이후 현재 Sink 불일치](docs/assets/alpha-demo-history-current.png) | ![등록된 cooperative 계약 범위에서 CLOSED로 표시된 Receipt](docs/assets/alpha-demo-closed.png) |
+## 기술 스택과 제가 구현한 것
 
-`CLOSED` Receipt는 해당 Sink 계약에만 적용됩니다. 의도적으로 Sink를 되돌린 뒤 현재 상태는
-`MISMATCH`가 되었지만 과거 Receipt 기록은 유지됐습니다. 일반 MCP 작업의 효과 종료를 증명한 것이
-아닙니다. 상세 결과는 [로컬 검증 기록](docs/qualification.md)을 참고하세요.
+**기술 스택:** Python 3.12+, 표준 라이브러리 SQLite, 검증된 MCP 경로용 공식 MCP Python SDK 2.2.0,
+React/TypeScript Control Center. Framework 패키지는 선택 설치 항목입니다. offline/scripted model 검증은
+실제 LLM 실행이 아닙니다. 정확한 버전은 [`pyproject.toml`](pyproject.toml)과
+[`frontend/package.json`](frontend/package.json)에 있습니다.
 
-## 주요 기능
-
-- **범위가 정해진 위임:** 운영자가 등록된 도구 ID에 권한을 부여합니다. 하위 Grant는 부모의 범위나
-  만료 시각을 넓힐 수 없습니다.
-- **계보 단위 회수:** Grant를 회수하면 테스트된 범위에서 하위 Grant의 신규 예약도 거부됩니다.
-  서로 독립적인 Grant는 계속 사용할 수 있습니다.
-- **MCP stdio 중개:** 보호된 호출은 Proxy를 거쳐 Broker의 권한 확인과 예약 경로를 통과합니다.
-  검증된 MCP fixture는 공식 SDK 2.2.0을 사용했습니다.
-- **실험용 런타임 프로필:** Linux Bubblewrap과 macOS Seatbelt를 위한 제한된 실행 경로가 있습니다.
-  macOS 프로필은 Apple의 deprecated `sandbox-exec`를 사용하며, 일반 OS Sandbox로 보장되지 않습니다.
-- **협력 Sink 검증:** 효과를 직접 소유하고 fence를 원자적으로 적용하는 등록 Sink만 제한된 종료
-  증거를 제공할 수 있습니다. 임의 MCP 서버를 자동으로 fence 처리하지 않습니다.
-- **Receipt와 현재 상태의 분리:** Receipt는 기록 당시의 증거를 보존하고, 별도 challenge는 현재
-  Enforcement를 확인합니다. 둘 중 하나가 다른 쪽을 대체하지 않습니다.
-- **운영자 화면:** Control Center에서 권한 계보, 작업, Receipt, 미확인 항목과 읽기 전용 회수
-  영향 미리보기를 볼 수 있습니다.
-
-## 아키텍처
-
-![GrantFence 로컬 아키텍처: Agent와 MCP 중개 경로가 Broker, Security Kernel, SQLite를 통과하고, cooperative Sink가 종료 증거를 제공하는 구조](docs/assets/architecture.svg)
-
-Broker가 권한 판단, 예약, 회수 및 지원되는 로컬 효과 커밋을 담당합니다. Adapter와 Proxy는
-호출을 전달하지만 권한을 발급하지 않습니다. 외부 작업은 Broker 트랜잭션 밖에서 계속될 수
-있습니다. [아키텍처와 신뢰 경계](docs/architecture.md), [런타임 격리 범위](docs/runtime-isolation.md)를
-읽어 보세요.
+**이 저장소에서 구현한 내용:** 권한 커널과 Broker 기반 Grant 수명주기, 영속 SQLite 상태와 Receipt 경로,
+범용 MCP stdio Proxy, Framework Adapter, 로컬 참조 Sink, Control Center, 결정론적 Regression 및
+ControlBench fixture를 만들고 통합했습니다. 이는 저장소의 구현 범위를 설명하며, 독립 보안 감사나
+인증을 뜻하지 않습니다.
 
 ## 검증 현황
 
-| 항목 | 결과 | 범위 |
-|---|---|---|
-| 전체 Python Regression | **158 통과, 8 건너뜀, 실패 0** | 기록된 macOS / Python 3.12.14 실행. 플랫폼 전용 및 선택 기능 테스트가 skip에 포함됩니다. |
-| 독립 설치 | **8/8 프로필 통과** | Core, MCP, LangChain, LangChain+MCP, LangGraph, Agents SDK, Connect+MCP, 전체 선택 기능 |
-| 독립 Closure Audit | **308 Receipt claim** | 304 `PROVEN`, 4 `UNKNOWN`, 이 표본에서 false `CLOSED` 0건. 이후 현재 불일치 9건, 미검증 관측 1건을 별도로 기록했습니다. |
-| 실제 설치 후보 브라우저 시연 | **fixture 범위 통과** | 두 fixture Agent, 운영자 회수, 후속 호출 거부, 독립 Agent 지속 실행, cooperative Sink 및 상태 변화 확인 |
+보존된 0.0.1a2 후보 검증 기록은 **Python 테스트 158 통과, 8 건너뜀**, **독립 Wheel 설치 프로필 8/8**,
+**308개 Receipt claim의 독립 Closure Audit에서 false `CLOSED` 0건**입니다. 모두 특정 로컬 범위의
+결과이지 외부 인증이 아닙니다. 상세 내용은 [검증 기록](docs/qualification.md)을 참고하세요.
+현재 GitHub 소스 문서 revision은 동결된 Wheel 및 sdist와 별개의 revision입니다.
 
-이 결과는 로컬 fixture에 대한 자동 검증이며 외부 보안 감사가 아닙니다. `UNKNOWN`은 성공으로
-집계하지 않습니다.
+| 영역 | 상태 |
+|---|---|
+| MCP stdio fixture | 공식 SDK 2.2.0으로 검증. 일반 외부 in-flight 효과는 `UNKNOWN`일 수 있음 |
+| LangChain / LangGraph / OpenAI Agents SDK | 선택한 offline runtime 경로 검증. Hosted 및 미검증 경로는 제외 |
+| Codex / Claude Code / Cursor | Fixture 설정 계획만 확인. a2 실제 Client 호출은 `NOT_RUN` |
+| 정확한 a2 Debian 검증 | `NOT_RUN` |
+| 실제 격리 LLM 검증 | `BLOCKED` |
+| GitHub Actions | 취소됐고 통과하지 않음: frontend 통과, Ubuntu 테스트 실패, 설정된 macOS runner 미지원 |
+| 외부 보안 검토 | `NOT_RUN` |
+| 저장소 접근 | GitHub 저장소는 비공개이며 이 소스 업로드는 공개 접근이 불가능함 |
 
-### 통합 상태와 한계
+소유자는 검토된 공개 후보의 소스/IP 권리를 확인했습니다. 이는 독립적인 법률 검토가 아닙니다.
+공개 준비 상태는 `PARTIAL`이며 PyPI 배포는 하지 않았습니다. Framework 범위와 버전은
+[호환성 표](docs/compatibility.md)를 참고하세요.
 
-- MCP: 공식 SDK 2.2.0 기반 Client → Proxy → Broker → local upstream → 독립 fixture Sink 경로를
-  검증했습니다. 이미 전달된 외부 효과는 늦게 완료될 수 있습니다.
-- LangChain, LangGraph, OpenAI Agents SDK: 일부 실제 framework 실행 경로를 offline/scripted model로
-  검증했습니다. 임의 도구, Hosted Tool, 직접 Shell/Network 전체를 통제한다는 뜻은 아닙니다.
-- Codex, Claude Code, Cursor: 설정 계획/fixture만 확인했습니다. a2에서 실제 Tool Call은 `NOT_RUN`입니다.
-- 실제 격리 LLM 실행은 `BLOCKED`; 외부 모델 API를 호출하지 않았습니다.
-- 정확한 0.0.1a2 Debian 검증, 실제 Codex Tool Call 및 외부 보안 검토는 각각 `NOT_RUN`입니다. GitHub Actions는 실행됐지만 취소됐고 통과하지 않았습니다: frontend job은 통과, Ubuntu test job은 실패, 설정된 macOS runner는 지원되지 않았습니다.
-- 소스/IP 권리는 이 공개 후보에 대해 소유자가 확인했습니다. 외부 법률 검토를 의미하지 않으며, GitHub 저장소는 현재 비공개이며 공개 접근은 불가능합니다. 저장소 공개 준비 상태는 `PARTIAL`입니다.
+## 문서
 
-일반 응답, Timeout, 취소 요청, 프로세스 종료, 제한된 시간 동안 효과를 관측하지 못한 사실,
-Receipt 해시는 외부 작업이 끝났다는 증거가 아닙니다. 직접 Shell/Python/Network, Hosted Tool,
-임의 Framework 경로, 같은 UID의 악성 코드와 자원 고갈 방어는 검증된 범위 밖입니다.
-[호환성 표](docs/compatibility.md), [위협 모델](docs/threat-model.md), [보안 보장 범위](docs/security-guarantees.md)를
-확인하세요.
+- [설치 및 MCP 빠른 시작](docs/install-quickstart.md) · [데모 walkthrough](docs/demo.md)
+- [아키텍처](docs/architecture.md) · [호환성](docs/compatibility.md)
+- [검증 세부 정보](docs/qualification.md) · [ControlBench](docs/controlbench.md)
+- [기여 가이드](CONTRIBUTING.md) · [보안 정책](SECURITY.md) · [MIT 라이선스](LICENSE)
 
-## 연구 결과
-
-회수 분석에서는 현재 단일 부모 계보와 하위 전파 모델에서 직접 subtree 회수가 이미 영향 집합의
-단조 비용을 최소화한다는 결과를 얻었습니다. 별도 스케줄링 연구는 216개 시드 시나리오에서 정책별
-1,512회 실행했습니다. Verification-aware 방식은 더 강한 고전 기준선보다 이점을 보이지 않았습니다.
-새 스케줄러는 **NO-GO**이며 production FIFO는 유지합니다. 시뮬레이션은 합성·비보정 결과로 실제
-운영 성능이나 알고리즘의 독창성을 주장하지 않습니다. [재현 가능한 연구 결과](docs/research/verified-containment-scheduling.md)
-및 [ControlBench](docs/controlbench.md)를 보세요.
-
-## 문서와 참여
-
-- [문서 목차](docs/index.md) · [설치와 사용 안내](docs/install-quickstart.md) · [통합 호환성](docs/compatibility.md)
-- [위협 모델](docs/threat-model.md) · [Cooperative Closure 계약](docs/contracts/remote-closure-v1.md)
-- [기여 가이드](CONTRIBUTING.md) · [보안 정책](SECURITY.md) · [제3자 라이선스 고지](docs/third-party-notices.md)
-
-저장소에는 MIT 라이선스와 제3자 고지가 있습니다. 소유자는 검토한 공개 후보의 소스/IP 권리를 확인했으며, 이는 독립적인 법률 검토가 아닙니다. 이 프로젝트는 PyPI에 공개되지 않았습니다.
+[English README](README.md) · [전체 문서 목차](docs/index.md) · [제3자 고지](THIRD-PARTY-NOTICES.md)
