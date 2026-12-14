@@ -514,3 +514,29 @@ configuration change was made.
 The preserved `0.0.1a2` Wheel and sdist SHA-256 values were rechecked and match the frozen final alpha candidate. A fresh uv-managed Python 3.12.14 environment outside the checkout installed the exact Wheel, loaded `grantfence` from `site-packages`, and successfully ran CLI help and the API-key-free demo. A second clean environment installed the same Wheel with the MCP extra and ran the official MCP Python SDK 2.2.0 fixture Client → Proxy → Broker → independent JSONL sink flow. A's post-revocation call was denied without a new reservation; the independent grant continued. Generic remote closure remained `UNKNOWN` due ambiguous dispatches and missing terminal fencing evidence.
 
 These are new scoped installation and fixture results, not an actual LLM/Codex run. The README Install→Demo commands also passed from a temporary copy of the source tree. The 158-pass regression and eight-profile Wheel matrix are preserved historical candidate evidence and were not rerun in this handoff. Exact a2 Debian qualification, hosted CI, independent security review and publication remain `NOT_RUN`/`PARTIAL`; no Linux guest was available and none was provisioned. Raw commands, package inventories, transcripts, sink evidence, and hashes remain in the ignored local release evidence archive. See the [public qualification summary](qualification.md). The frozen package artifacts were not changed.
+
+
+## GitHub publication — 2026-12-14
+
+The owner approved the reviewed 162-file source-only candidate and attested publication rights. All 162
+manifest SHA-256 values matched before publication. Of those, 105 files were new or changed relative to
+the prior `main`; the other 57 were already identical there. Only the reviewed candidate paths were
+staged. The first publication commit is `36eab0c92df64ef23349815675d07653004458df`
+(`Prepare GrantFence public alpha candidate`) on `main`. The repository remains **private**; no visibility
+change, tag, package publication, or release upload occurred.
+
+The frozen `0.0.1a2` Wheel (`ef8cc4f01435530bc732b5605270b41a6ba24a3cd7acab63ed9d543ecfa5bffd`) and
+sdist (`0becb17b609a4142a6b680a6e42c826ee4ad5c083da449c0ead2dbeaeb962e49`) were rehashed and preserved.
+A clean shallow clone of the pushed commit installed with uv-managed Python 3.12.14; CLI help and the
+API-key-free demo exited successfully, with imports from the cloned source tree.
+
+GitHub Actions run [#4](https://github.com/JJongyn/grantfence/actions/runs/49275727450) was **CANCELLED,
+not passing**: frontend passed; Ubuntu test jobs failed; the configured macOS runner was unsupported.
+The repository security policy file is enabled. Private vulnerability reporting was not enabled;
+GitHub's documented availability is for public repositories. Do not infer that the repository is public
+from the source push.
+
+The publication run supersedes earlier local statements that publication was not run, ownership
+attestation was pending, or hosted CI was `NOT_RUN`. Exact a2 Debian qualification remains `NOT_RUN`;
+actual isolated LLM validation remains `BLOCKED`; actual Codex validation remains `NOT_RUN`; external
+security review remains `NOT_RUN`; publication readiness remains `PARTIAL`.

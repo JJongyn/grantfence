@@ -127,8 +127,8 @@ Broker가 권한 판단, 예약, 회수 및 지원되는 로컬 효과 커밋을
   검증했습니다. 임의 도구, Hosted Tool, 직접 Shell/Network 전체를 통제한다는 뜻은 아닙니다.
 - Codex, Claude Code, Cursor: 설정 계획/fixture만 확인했습니다. a2에서 실제 Tool Call은 `NOT_RUN`입니다.
 - 실제 격리 LLM 실행은 `BLOCKED`; 외부 모델 API를 호출하지 않았습니다.
-- 정확한 0.0.1a2 Debian 검증, hosted CI 및 외부 보안 검토는 `NOT_RUN`입니다.
-- 소스와 IP 소유권은 소유자의 attestation을 기다리고 있으며 공개 준비 상태는 `PARTIAL`입니다.
+- 정확한 0.0.1a2 Debian 검증, 실제 Codex Tool Call 및 외부 보안 검토는 각각 `NOT_RUN`입니다. GitHub Actions는 실행됐지만 취소됐고 통과하지 않았습니다: frontend job은 통과, Ubuntu test job은 실패, 설정된 macOS runner는 지원되지 않았습니다.
+- 소스/IP 권리는 이 공개 후보에 대해 소유자가 확인했습니다. 외부 법률 검토를 의미하지 않으며, GitHub 저장소는 현재 비공개이며 공개 접근은 불가능합니다. 저장소 공개 준비 상태는 `PARTIAL`입니다.
 
 일반 응답, Timeout, 취소 요청, 프로세스 종료, 제한된 시간 동안 효과를 관측하지 못한 사실,
 Receipt 해시는 외부 작업이 끝났다는 증거가 아닙니다. 직접 Shell/Python/Network, Hosted Tool,
@@ -151,5 +151,4 @@ Receipt 해시는 외부 작업이 끝났다는 증거가 아닙니다. 직접 S
 - [위협 모델](docs/threat-model.md) · [Cooperative Closure 계약](docs/contracts/remote-closure-v1.md)
 - [기여 가이드](CONTRIBUTING.md) · [보안 정책](SECURITY.md) · [제3자 라이선스 고지](docs/third-party-notices.md)
 
-저장소에는 MIT 라이선스 파일이 있습니다. 재배포 권리는 소스와 자산의 출처를 확인하는
-소유자 attestation에 달려 있습니다. 이 프로젝트는 PyPI에 공개되지 않았습니다.
+저장소에는 MIT 라이선스와 제3자 고지가 있습니다. 소유자는 검토한 공개 후보의 소스/IP 권리를 확인했으며, 이는 독립적인 법률 검토가 아닙니다. 이 프로젝트는 PyPI에 공개되지 않았습니다.

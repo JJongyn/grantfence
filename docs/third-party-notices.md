@@ -30,6 +30,6 @@ environment.
 
 The project owner selected the MIT License; the canonical project license text is in the root
 [`LICENSE`](../LICENSE). Dependency licenses and notices remain separate from the project's
-license and must be preserved as applicable when redistributing those dependencies. Source
-provenance and rights still require owner attestation; the local scan did not find external source
-snippets but cannot establish authorship or rights.
+license and must be preserved as applicable when redistributing those dependencies. The project owner attested source/IP rights for the reviewed publication candidate. This is not an
+independent legal opinion; the local scan did not find external source snippets and cannot establish
+authorship or independently determine rights.

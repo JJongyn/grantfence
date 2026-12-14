@@ -48,10 +48,11 @@ enforcement are separate dimensions.
 | Exact a2 Debian 13 ARM64/Bubblewrap qualification | **NOT_RUN** | A previous scoped Debian result exists for an earlier artifact/profile; it is not transferred to this Wheel. |
 | Actual isolated LLM validation | **BLOCKED** | No external LLM call or credential was used. |
 | Actual Codex validation for a2 | **NOT_RUN** | Fixture configuration smoke is not a Codex Tool Call. |
-| Hosted GitHub Actions | **NOT_RUN** | Workflow definition reviewed; no hosted workflow was triggered. |
+| Hosted GitHub Actions | **CANCELLED; not passing** | Publication run #4: frontend passed; both Ubuntu test jobs failed; both configured macOS jobs reported an unsupported runner configuration. |
 | External security review | **NOT_RUN** | Local maintainer review is not third-party review. |
-| Source/IP ownership | **PENDING OWNER ATTESTATION** | A clean pattern scan cannot establish title or redistribution rights. |
-| Publication readiness | **PARTIAL** | Candidate is reviewable locally; owner attestation and release-content approval remain outstanding. |
+| Source/IP ownership | **OWNER ATTESTED FOR REVIEWED CANDIDATE** | Attestation was received in the publication authorization. No independent legal opinion is claimed. |
+| Private vulnerability reporting | **NOT_ENABLED** | The repository remains private; GitHub documents this reporting feature for public repositories. The `SECURITY.md` policy file is present. |
+| Publication readiness | **PARTIAL** | Reviewed source was pushed to the existing private repository; visibility remains private. Hosted CI is not passing; no package was published. |
 
 ## Research decision
 

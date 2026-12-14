@@ -168,9 +168,13 @@ third-party certification:
   current observation to `MISMATCH` without rewriting historical receipt revisions.
 - **Release identity:** Wheel and sdist hashes are listed in the [qualification record](docs/qualification.md).
 
-The exact 0.0.1a2 Debian run, actual isolated LLM run, actual Codex Tool Call, hosted CI, and external
-security review are respectively **NOT_RUN**, **BLOCKED**, **NOT_RUN**, **NOT_RUN**, and **NOT_RUN**.
-Source/IP ownership still requires owner attestation. Publication readiness remains **PARTIAL**.
+The exact 0.0.1a2 Debian run, actual isolated LLM run, actual Codex Tool Call, and external security
+review remain **NOT_RUN**, **BLOCKED**, **NOT_RUN**, and **NOT_RUN**. The publication-triggered hosted
+Actions run was **CANCELLED**: the frontend job passed, Ubuntu test jobs failed, and the configured
+macOS runner was unsupported. Hosted CI is not passing. Owner source/IP attestation applies to the
+reviewed publication candidate; no independent legal review is represented. The GitHub repository
+currently remains private, so this upload is not publicly accessible. Publication readiness remains
+**PARTIAL**.
 
 ## Research and scheduler decision
 
@@ -194,12 +198,11 @@ description](docs/research/verified-containment-scheduling.md) and [ControlBench
 ## Roadmap
 
 The internal feature phase is frozen. Next steps are independent developer reproduction, concrete
-integration feedback, source/IP ownership review, external security review, and exact a2 Linux
-qualification if that platform is required. Future code changes should answer a reproducible user
-problem.
+integration feedback, external security review, and exact a2 Linux qualification if that platform is
+required. Future code changes should answer a reproducible user problem.
 
 ## License and provenance
 
-The repository contains an MIT license and dependency notices. The project owner selected MIT, but
-redistribution rights for all source, documentation, and assets remain subject to the owner's
-source/IP attestation. No PyPI package has been published. See [third-party notices](THIRD-PARTY-NOTICES.md).
+The repository contains an MIT license and dependency notices. The owner selected MIT and attested
+source/IP rights for this reviewed publication candidate. This is not an independent legal opinion.
+No PyPI package has been published. See [third-party notices](THIRD-PARTY-NOTICES.md).
